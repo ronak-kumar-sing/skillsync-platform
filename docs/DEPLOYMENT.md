@@ -6,8 +6,10 @@ deployment needs.
 ## Requirements
 
 - **A long-running Node.js server.** Socket.IO is attached to the Next.js HTTP server by
-  `src/pages/api/socket.ts`. Hosts that start a new process per request cannot keep those
-  connections, so use a web service (for example Render, Railway, Fly.io or a VM).
+  `src/pages/api/socket.ts` and keeps its rooms in that process, so use a web service (for
+  example Render, Railway, Fly.io or a VM). Vercel Functions now support WebSockets, but this
+  app would first need its socket server moved into a function and its rooms shared through
+  Redis.
 - **One instance.** Socket.IO rooms live in memory. More instances need a shared adapter.
 - **MongoDB replica set**, for example MongoDB Atlas.
 - **Redis**, for the matching queue.
