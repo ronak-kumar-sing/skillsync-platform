@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { QueueManagerService } from '@/services/queue-manager.service';
 import { MatchingService } from '@/services/matching.service';
 import { validateMatchingRequest } from '@/lib/matching-config';
-import { verifyToken } from '@/lib/auth';
+import { verifyAccessToken } from '@/lib/auth';
 
 /**
  * POST /api/matching/queue - Join the matching queue
@@ -18,7 +18,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const decoded = verifyToken(token);
+    const decoded = verifyAccessToken(token);
     if (!decoded) {
       return NextResponse.json(
         { error: 'Invalid token' },
@@ -75,7 +75,7 @@ export async function DELETE(request: NextRequest) {
       );
     }
 
-    const decoded = verifyToken(token);
+    const decoded = verifyAccessToken(token);
     if (!decoded) {
       return NextResponse.json(
         { error: 'Invalid token' },
@@ -112,7 +112,7 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const decoded = verifyToken(token);
+    const decoded = verifyAccessToken(token);
     if (!decoded) {
       return NextResponse.json(
         { error: 'Invalid token' },

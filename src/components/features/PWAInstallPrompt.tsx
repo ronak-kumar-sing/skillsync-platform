@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, type Variants } from 'framer-motion';
 import { cn } from '@/utils';
 import { useResponsive } from '@/components/ui/ResponsiveProvider';
 import { usePerformance } from '@/components/ui/PerformanceProvider';
@@ -168,7 +168,7 @@ export function PWAInstallPrompt({
     return null;
   }
 
-  const promptVariants = {
+  const promptVariants: Variants = {
     hidden: {
       opacity: 0,
       y: 100,

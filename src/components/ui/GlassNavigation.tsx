@@ -50,7 +50,7 @@ const GlassNavigation = ({
 
   const isActive = (href: string) => {
     if (href === '/') return pathname === '/';
-    return pathname.startsWith(href);
+    return !!pathname?.startsWith(href);
   };
 
   const handleItemClick = (item: NavigationItem) => {

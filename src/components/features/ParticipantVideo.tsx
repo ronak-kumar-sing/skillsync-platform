@@ -115,6 +115,7 @@ export function ParticipantVideo({
         blur="sm"
         border={false}
         className="w-full h-full relative"
+        contentClassName="h-full"
       >
         {/* Video Element */}
         <video
@@ -159,7 +160,7 @@ export function ParticipantVideo({
             animate={{ opacity: 1, scale: 1 }}
             className="absolute top-3 left-3 z-10"
           >
-            <GlassCard variant="dark" blur="md" className="px-2 py-1 flex items-center gap-1">
+            <GlassCard variant="dark" blur="md" className="px-2 py-1" contentClassName="flex items-center gap-1">
               <svg className="w-3 h-3 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
               </svg>
@@ -175,7 +176,11 @@ export function ParticipantVideo({
             animate={{ opacity: 1, scale: 1 }}
             className="absolute top-3 right-3 z-10"
           >
-            <div className="w-8 h-8 bg-red-500/20 border border-red-400/30 rounded-full flex items-center justify-center">
+            <div
+              role="img"
+              aria-label="Microphone muted"
+              className="w-8 h-8 bg-red-500/20 border border-red-400/30 rounded-full flex items-center justify-center"
+            >
               <svg className="w-4 h-4 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5.586 15H4a1 1 0 01-1-1v-3a1 1 0 011-1h1m0 0V7a3 3 0 013-3m3 3v11m3-6V7a3 3 0 00-3-3m-1 9l-3 3m0 0l-3-3m3 3V4" />
               </svg>
@@ -188,7 +193,7 @@ export function ParticipantVideo({
           <GlassCard variant="dark" blur="md" className="px-2 py-1">
             <span className="text-xs text-white/90 font-medium">
               {participantName}
-              {isLocal && ' (You)'}
+              {isLocal && participantName !== 'You' && ' (You)'}
             </span>
           </GlassCard>
         </div>

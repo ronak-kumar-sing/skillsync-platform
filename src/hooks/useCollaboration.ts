@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useCollaborationSocket } from './useSocket';
+import { useAuth } from './useAuth';
 import {
   CollaborationSession,
   CodeEditorState,
@@ -9,11 +10,16 @@ import {
   ScreenShareState,
   ChatState,
   ChatMessage,
+  ChatParticipant,
+  CodeChange,
   CodeChangeEvent,
   DrawEvent,
-  FileShareEvent,
-  CollaborationSocketEvents
 } from '@/types';
+
+/**
+ * Client side of the `/collaboration` namespace. Event names and payloads must
+ * match the handlers in `src/lib/socket-server.ts` and `src/lib/call-signaling.ts`.
+ */
 
 interface UseCollaborationOptions {
   sessionId: string;
@@ -24,20 +30,25 @@ interface UseCollaborationReturn {
   // Session state
   session: CollaborationSession | null;
   isConnected: boolean;
+  isInSession: boolean;
   isLoading: boolean;
   error: string | null;
+  participants: ChatParticipant[];
+  messages: ChatMessage[];
 
   // Code editor
   codeState: CodeEditorState;
-  updateCode: (changes: CodeChangeEvent) => void;
+  updateCode: (event: CodeChangeEvent) => void;
+  sendCodeChange: (changes: unknown, version: number) => void;
   setCursorPosition: (line: number, column: number) => void;
   changeLanguage: (language: string) => void;
 
   // Whiteboard
   whiteboardState: WhiteboardState;
   drawOnWhiteboard: (event: DrawEvent) => void;
+  sendWhiteboardDraw: (drawData: unknown) => void;
   clearWhiteboard: () => void;
-  setWhiteboardTool: (tool: any) => void;
+  setWhiteboardTool: (tool: unknown) => void;
 
   // Screen sharing
   screenShareState: ScreenShareState;
@@ -47,6 +58,8 @@ interface UseCollaborationReturn {
   // Chat
   chatState: ChatState;
   sendMessage: (content: string, type?: 'text' | 'code') => void;
+  startTyping: () => void;
+  stopTyping: () => void;
   shareFile: (file: File) => Promise<void>;
   markAsRead: () => void;
 
@@ -56,17 +69,44 @@ interface UseCollaborationReturn {
   clearError: () => void;
 }
 
+/** Apply line/column range edits to a document. Positions past the end are clamped. */
+export function applyCodeChanges(content: string, changes: CodeChange[]): string {
+  return changes.reduce((text, change) => {
+    const lines = text.split('\n');
+    const offset = (line: number, column: number) => {
+      if (line >= lines.length) return text.length;
+      const before = lines.slice(0, line).reduce((sum, l) => sum + l.length + 1, 0);
+      return before + Math.min(column, lines[line].length);
+    };
+    const start = offset(change.startLine, change.startColumn);
+    const end = change.type === 'insert' ? start : offset(change.endLine, change.endColumn);
+    const inserted = change.type === 'delete' ? '' : change.text;
+    return text.slice(0, start) + inserted + text.slice(end);
+  }, content);
+}
+
+function applyDraw(state: WhiteboardState, event: DrawEvent): WhiteboardState {
+  if (!event?.element) return state;
+  const others = state.elements.filter(el => el.id !== event.element.id);
+  return {
+    ...state,
+    elements: event.action === 'delete' ? others : [...others, event.element],
+  };
+}
+
 export function useCollaboration({
   sessionId,
   autoJoin = true
 }: UseCollaborationOptions): UseCollaborationReturn {
-  const { socket, isConnected, error: socketError, emit, on, off } = useCollaborationSocket();
+  const { socket, isConnected, error: socketError, clearError: clearSocketError } = useCollaborationSocket();
+  const { user } = useAuth();
+  const userIdRef = useRef(user?.id);
+  userIdRef.current = user?.id;
 
-  const [session, setSession] = useState<CollaborationSession | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isInSession, setIsInSession] = useState(false);
+  const [participants, setParticipants] = useState<ChatParticipant[]>([]);
   const [error, setError] = useState<string | null>(null);
 
-  // Individual tool states
   const [codeState, setCodeState] = useState<CodeEditorState>({
     content: '',
     language: 'javascript',
@@ -89,359 +129,234 @@ export function useCollaboration({
     hasAudio: false
   });
 
-  const [chatState, setChatState] = useState<ChatState>({
-    messages: [],
-    participants: [],
-    isTyping: {},
-    unreadCount: 0
-  });
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [isTyping, setIsTyping] = useState<Record<string, boolean>>({});
+  const [unreadCount, setUnreadCount] = useState(0);
 
+  const socketRef = useRef(socket);
+  socketRef.current = socket;
+  const joinedRef = useRef(false);
   const screenStreamRef = useRef<MediaStream | null>(null);
 
-  // Socket event handlers
-  useEffect(() => {
-    if (!socket || !isConnected) return;
+  /** socket.io buffers events while it is still connecting */
+  const send = useCallback((event: string, payload: Record<string, unknown> = {}) => {
+    socketRef.current?.emit(event, { sessionId, ...payload });
+  }, [sessionId]);
 
-    // Session events
-    const handleSessionSync = (sessionData: CollaborationSession) => {
-      setSession(sessionData);
-      setCodeState(sessionData.tools.codeEditor);
-      setWhiteboardState(sessionData.tools.whiteboard);
-      setScreenShareState(sessionData.tools.screenShare);
-      setChatState(sessionData.tools.chat);
-      setIsLoading(false);
-    };
-
-    // Code editor events
-    const handleCodeChange = (event: CodeChangeEvent) => {
-      setCodeState(prev => {
-        const newContent = applyCodeChanges(prev.content, event.changes);
-        return { ...prev, content: newContent };
-      });
-    };
-
-    const handleCursorMove = ({ userId, position }: { userId: string; position: { line: number; column: number } }) => {
-      setCodeState(prev => ({
-        ...prev,
-        participants: prev.participants.map(p =>
-          p.userId === userId ? { ...p, cursorPosition: position } : p
-        )
-      }));
-    };
-
-    // Whiteboard events
-    const handleWhiteboardDraw = (event: DrawEvent) => {
-      setWhiteboardState(prev => {
-        let newElements = [...prev.elements];
-
-        switch (event.action) {
-          case 'add':
-            newElements.push(event.element);
-            break;
-          case 'update':
-            newElements = newElements.map(el =>
-              el.id === event.element.id ? event.element : el
-            );
-            break;
-          case 'delete':
-            newElements = newElements.filter(el => el.id !== event.element.id);
-            break;
-        }
-
-        return { ...prev, elements: newElements };
-      });
-    };
-
-    const handleWhiteboardClear = () => {
-      setWhiteboardState(prev => ({ ...prev, elements: [] }));
-    };
-
-    // Screen share events
-    const handleScreenShareStart = ({ userId, streamId }: { userId: string; streamId: string }) => {
-      setScreenShareState(prev => ({
-        ...prev,
-        isSharing: true,
-        sharerUserId: userId,
-        streamId
-      }));
-    };
-
-    const handleScreenShareStop = () => {
-      setScreenShareState(prev => ({
-        ...prev,
-        isSharing: false,
-        sharerUserId: undefined,
-        streamId: undefined
-      }));
-    };
-
-    // Chat events
-    const handleChatMessage = (message: ChatMessage) => {
-      setChatState(prev => ({
-        ...prev,
-        messages: [...prev.messages, message],
-        unreadCount: prev.unreadCount + 1
-      }));
-    };
-
-    const handleTypingStart = ({ userId }: { userId: string }) => {
-      setChatState(prev => ({
-        ...prev,
-        isTyping: { ...prev.isTyping, [userId]: true }
-      }));
-    };
-
-    const handleTypingStop = ({ userId }: { userId: string }) => {
-      setChatState(prev => ({
-        ...prev,
-        isTyping: { ...prev.isTyping, [userId]: false }
-      }));
-    };
-
-    // Register event listeners
-    on('session:sync', handleSessionSync);
-    on('code:change', handleCodeChange);
-    on('code:cursor-move', handleCursorMove);
-    on('whiteboard:draw', handleWhiteboardDraw);
-    on('whiteboard:clear', handleWhiteboardClear);
-    on('screen:start-share', handleScreenShareStart);
-    on('screen:stop-share', handleScreenShareStop);
-    on('chat:message', handleChatMessage);
-    on('chat:typing-start', handleTypingStart);
-    on('chat:typing-stop', handleTypingStop);
-
-    // Auto-join session if enabled
-    if (autoJoin) {
-      joinSession();
-    }
-
-    return () => {
-      // Cleanup event listeners
-      off('session:sync', handleSessionSync);
-      off('code:change', handleCodeChange);
-      off('code:cursor-move', handleCursorMove);
-      off('whiteboard:draw', handleWhiteboardDraw);
-      off('whiteboard:clear', handleWhiteboardClear);
-      off('screen:start-share', handleScreenShareStart);
-      off('screen:stop-share', handleScreenShareStop);
-      off('chat:message', handleChatMessage);
-      off('chat:typing-start', handleTypingStart);
-      off('chat:typing-stop', handleTypingStop);
-    };
-  }, [socket, isConnected, autoJoin, on, off]);
-
-  // Helper function to apply code changes
-  const applyCodeChanges = (content: string, changes: any[]) => {
-    // Simple implementation - in production, use operational transforms
-    let newContent = content;
-
-    changes.forEach(change => {
-      const lines = newContent.split('\n');
-
-      switch (change.type) {
-        case 'insert':
-          lines[change.startLine] =
-            lines[change.startLine].slice(0, change.startColumn) +
-            change.text +
-            lines[change.startLine].slice(change.startColumn);
-          break;
-        case 'delete':
-          lines[change.startLine] =
-            lines[change.startLine].slice(0, change.startColumn) +
-            lines[change.startLine].slice(change.endColumn);
-          break;
-        case 'replace':
-          lines[change.startLine] =
-            lines[change.startLine].slice(0, change.startColumn) +
-            change.text +
-            lines[change.startLine].slice(change.endColumn);
-          break;
-      }
-
-      newContent = lines.join('\n');
-    });
-
-    return newContent;
-  };
-
-  // Code editor functions
-  const updateCode = useCallback((changes: CodeChangeEvent) => {
-    emit('code:change', changes);
-  }, [emit]);
-
-  const setCursorPosition = useCallback((line: number, column: number) => {
-    emit('code:cursor-move', { position: { line, column } });
-  }, [emit]);
-
-  const changeLanguage = useCallback((language: string) => {
-    emit('code:language-change', { language });
-    setCodeState(prev => ({ ...prev, language }));
-  }, [emit]);
-
-  // Whiteboard functions
-  const drawOnWhiteboard = useCallback((event: DrawEvent) => {
-    emit('whiteboard:draw', event);
-  }, [emit]);
-
-  const clearWhiteboard = useCallback(() => {
-    emit('whiteboard:clear', {});
-  }, [emit]);
-
-  const setWhiteboardTool = useCallback((tool: any) => {
-    emit('whiteboard:tool-change', { tool });
-  }, [emit]);
-
-  // Screen sharing functions
-  const startScreenShare = useCallback(async () => {
-    try {
-      const stream = await navigator.mediaDevices.getDisplayMedia({
-        video: { mediaSource: 'screen' },
-        audio: true
-      });
-
-      screenStreamRef.current = stream;
-      const streamId = `screen-${Date.now()}`;
-
-      emit('screen:start-share', { streamId });
-
-      // Handle stream end
-      stream.getVideoTracks()[0].addEventListener('ended', () => {
-        stopScreenShare();
-      });
-
-      setScreenShareState(prev => ({
-        ...prev,
-        isSharing: true,
-        streamId,
-        hasAudio: stream.getAudioTracks().length > 0
-      }));
-    } catch (error) {
-      console.error('Failed to start screen share:', error);
-      setError('Failed to start screen sharing');
-    }
-  }, [emit]);
+  const joinSession = useCallback(() => {
+    if (!socketRef.current) return;
+    joinedRef.current = true;
+    setIsInSession(true);
+    setError(null);
+    send('join_session');
+  }, [send]);
 
   const stopScreenShare = useCallback(() => {
-    if (screenStreamRef.current) {
-      screenStreamRef.current.getTracks().forEach(track => track.stop());
-      screenStreamRef.current = null;
-    }
-
-    emit('screen:stop-share', {});
-    setScreenShareState(prev => ({
-      ...prev,
-      isSharing: false,
-      streamId: undefined,
-      hasAudio: false
-    }));
-  }, [emit]);
-
-  // Chat functions
-  const sendMessage = useCallback((content: string, type: 'text' | 'code' = 'text') => {
-    const message: ChatMessage = {
-      id: `msg-${Date.now()}`,
-      userId: 'current-user', // This should come from auth context
-      username: 'Current User', // This should come from auth context
-      content,
-      type,
-      timestamp: new Date(),
-      ...(type === 'code' && { metadata: { codeLanguage: codeState.language } })
-    };
-
-    emit('chat:message', message);
-  }, [emit, codeState.language]);
-
-  const shareFile = useCallback(async (file: File) => {
-    try {
-      // In production, upload file to storage service first
-      const fileUrl = URL.createObjectURL(file);
-
-      const fileShareEvent: FileShareEvent = {
-        userId: 'current-user', // This should come from auth context
-        sessionId,
-        file: {
-          id: `file-${Date.now()}`,
-          name: file.name,
-          size: file.size,
-          type: file.type,
-          url: fileUrl
-        },
-        timestamp: Date.now()
-      };
-
-      emit('chat:file-share', fileShareEvent);
-    } catch (error) {
-      console.error('Failed to share file:', error);
-      setError('Failed to share file');
-    }
-  }, [emit, sessionId]);
-
-  const markAsRead = useCallback(() => {
-    setChatState(prev => ({ ...prev, unreadCount: 0 }));
-  }, []);
-
-  // Session management
-  const joinSession = useCallback(() => {
-    if (socket && isConnected) {
-      emit('session:join', { sessionId });
-      setIsLoading(true);
-      setError(null);
-    }
-  }, [socket, isConnected, emit, sessionId]);
+    if (!screenStreamRef.current) return;
+    screenStreamRef.current.getTracks().forEach(track => track.stop());
+    screenStreamRef.current = null;
+    send('screen_share_stop');
+    setScreenShareState(prev => ({ ...prev, isSharing: false, sharerUserId: undefined, hasAudio: false }));
+  }, [send]);
 
   const leaveSession = useCallback(() => {
-    if (socket && isConnected) {
-      emit('session:leave', { sessionId });
+    if (!joinedRef.current) return;
+    stopScreenShare();
+    send('leave_session');
+    joinedRef.current = false;
+    setIsInSession(false);
+    setParticipants([]);
+  }, [send, stopScreenShare]);
 
-      // Stop screen sharing if active
-      if (screenShareState.isSharing) {
-        stopScreenShare();
-      }
-    }
-  }, [socket, isConnected, emit, sessionId, screenShareState.isSharing, stopScreenShare]);
+  // Server events
+  useEffect(() => {
+    if (!socket) return;
+    let dropped = false;
 
-  const clearError = useCallback(() => {
-    setError(null);
+    const handlers: Record<string, (data: any) => void> = {
+      connect: () => {
+        // Rooms are lost when the connection drops
+        if (dropped && joinedRef.current) send('join_session');
+        dropped = false;
+      },
+      disconnect: () => { dropped = true; },
+      session_error: (data) => {
+        joinedRef.current = false;
+        setIsInSession(false);
+        setError(data?.message || 'Could not join the session');
+      },
+      user_joined_session: ({ userId }) => {
+        setParticipants(prev => [
+          ...prev.filter(p => p.userId !== userId),
+          { userId, username: 'Partner', isOnline: true },
+        ]);
+      },
+      user_left_session: ({ userId }) => {
+        setParticipants(prev => prev.filter(p => p.userId !== userId));
+      },
+      code_change: ({ changes }) => {
+        if (!Array.isArray(changes)) return;
+        setCodeState(prev => ({ ...prev, content: applyCodeChanges(prev.content, changes) }));
+      },
+      whiteboard_draw: ({ drawData }) => {
+        setWhiteboardState(prev => applyDraw(prev, drawData));
+      },
+      whiteboard_clear: () => {
+        setWhiteboardState(prev => ({ ...prev, elements: [] }));
+      },
+      screen_share_start: ({ fromUserId }) => {
+        setScreenShareState(prev => ({ ...prev, isSharing: true, sharerUserId: fromUserId }));
+      },
+      screen_share_stop: () => {
+        setScreenShareState(prev => ({ ...prev, isSharing: false, sharerUserId: undefined }));
+      },
+      chat_message: (data) => {
+        const mine = data.fromUserId === userIdRef.current;
+        setMessages(prev => [...prev, {
+          id: data.id,
+          userId: data.fromUserId,
+          username: mine ? 'You' : 'Partner',
+          content: data.message,
+          type: data.messageType,
+          timestamp: new Date(data.timestamp),
+        }]);
+        if (!mine) setUnreadCount(count => count + 1);
+      },
+      user_typing: ({ userId, isTyping: typing }) => {
+        setIsTyping(prev => ({ ...prev, [userId]: typing }));
+      },
+    };
+
+    Object.entries(handlers).forEach(([event, handler]) => socket.on(event, handler));
+    return () => {
+      Object.entries(handlers).forEach(([event, handler]) => socket.off(event, handler));
+    };
+  }, [socket, send]);
+
+  useEffect(() => {
+    if (autoJoin && isConnected && !joinedRef.current) joinSession();
+  }, [autoJoin, isConnected, joinSession]);
+
+  // Leave only when the component goes away
+  const leaveRef = useRef(leaveSession);
+  leaveRef.current = leaveSession;
+  useEffect(() => () => leaveRef.current(), []);
+
+  // Code editor
+  const sendCodeChange = useCallback((changes: unknown, version: number) => {
+    send('code_change', { changes, version });
+  }, [send]);
+
+  const updateCode = useCallback((event: CodeChangeEvent) => {
+    // The server relays to the partner only, so apply the edit here as well
+    setCodeState(prev => ({ ...prev, content: applyCodeChanges(prev.content, event.changes) }));
+    sendCodeChange(event.changes, event.timestamp);
+  }, [sendCodeChange]);
+
+  const setCursorPosition = useCallback((line: number, column: number) => {
+    send('cursor_position', { position: { line, column } });
+  }, [send]);
+
+  const changeLanguage = useCallback((language: string) => {
+    setCodeState(prev => ({ ...prev, language }));
   }, []);
 
-  // Cleanup on unmount
-  useEffect(() => {
-    return () => {
-      leaveSession();
-    };
-  }, [leaveSession]);
+  // Whiteboard
+  const sendWhiteboardDraw = useCallback((drawData: unknown) => {
+    send('whiteboard_draw', { drawData });
+  }, [send]);
+
+  const drawOnWhiteboard = useCallback((event: DrawEvent) => {
+    setWhiteboardState(prev => applyDraw(prev, event));
+    sendWhiteboardDraw(event);
+  }, [sendWhiteboardDraw]);
+
+  const clearWhiteboard = useCallback(() => {
+    setWhiteboardState(prev => ({ ...prev, elements: [] }));
+    send('whiteboard_clear');
+  }, [send]);
+
+  const setWhiteboardTool = useCallback(() => {
+    // The selected tool is local to each participant
+  }, []);
+
+  // Screen sharing: tells the partner you are sharing. The picture itself is
+  // sent by the video call, not by this hook.
+  const startScreenShare = useCallback(async () => {
+    try {
+      const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+      screenStreamRef.current = stream;
+      send('screen_share_start');
+      stream.getVideoTracks()[0]?.addEventListener('ended', stopScreenShare);
+      setScreenShareState(prev => ({
+        ...prev,
+        isSharing: true,
+        streamId: stream.id,
+        hasAudio: stream.getAudioTracks().length > 0
+      }));
+    } catch (err) {
+      console.error('Failed to start screen share:', err);
+    }
+  }, [send, stopScreenShare]);
+
+  // Chat
+  const sendMessage = useCallback((content: string, type: 'text' | 'code' = 'text') => {
+    send('chat_message', { message: content, messageType: type });
+  }, [send]);
+
+  const startTyping = useCallback(() => send('typing_start'), [send]);
+  const stopTyping = useCallback(() => send('typing_stop'), [send]);
+
+  const shareFile = useCallback(async (file: File) => {
+    // There is no file storage behind the chat, so say so instead of pretending
+    setMessages(prev => [...prev, {
+      id: `local-${Date.now()}`,
+      userId: 'system',
+      username: 'SkillSync',
+      content: `File sharing is not available yet, so ${file.name} was not sent.`,
+      type: 'system',
+      timestamp: new Date(),
+    }]);
+  }, []);
+
+  const markAsRead = useCallback(() => setUnreadCount(0), []);
+  const clearError = useCallback(() => {
+    setError(null);
+    clearSocketError();
+  }, [clearSocketError]);
 
   return {
-    // Session state
-    session,
+    session: null,
     isConnected,
-    isLoading,
+    isInSession,
+    isLoading: false,
     error: error || socketError,
+    participants,
+    messages,
 
-    // Code editor
     codeState,
     updateCode,
+    sendCodeChange,
     setCursorPosition,
     changeLanguage,
 
-    // Whiteboard
     whiteboardState,
     drawOnWhiteboard,
+    sendWhiteboardDraw,
     clearWhiteboard,
     setWhiteboardTool,
 
-    // Screen sharing
     screenShareState,
     startScreenShare,
     stopScreenShare,
 
-    // Chat
-    chatState,
+    chatState: { messages, participants, isTyping, unreadCount },
     sendMessage,
+    startTyping,
+    stopTyping,
     shareFile,
     markAsRead,
 
-    // Session management
     joinSession,
     leaveSession,
     clearError

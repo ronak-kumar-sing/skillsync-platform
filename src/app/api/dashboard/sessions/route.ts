@@ -100,7 +100,7 @@ export async function GET(request: NextRequest) {
     const metrics = {
       activeSessions,
       completedToday,
-      averageSessionDuration: averageDuration._avg.durationMinutes || 45, // Default fallback
+      averageSessionDuration: averageDuration._avg.durationMinutes || 0,
       topSkills,
     };
 

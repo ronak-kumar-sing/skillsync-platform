@@ -51,7 +51,7 @@ export function MobileVideoCall({
   const [localVideoPosition, setLocalVideoPosition] = useState({ x: 0, y: 0 });
 
   // Auto-hide controls
-  const controlsTimeoutRef = useRef<NodeJS.Timeout>();
+  const controlsTimeoutRef = useRef<NodeJS.Timeout | undefined>(undefined);
 
   const resetControlsTimeout = useCallback(() => {
     if (controlsTimeoutRef.current) {
@@ -101,6 +101,7 @@ export function MobileVideoCall({
     if (containerRef.current) {
       return attachListeners(containerRef.current);
     }
+    return undefined;
   }, [attachListeners]);
 
   // Handle orientation changes

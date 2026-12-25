@@ -1,6 +1,7 @@
 import { Server as HTTPServer } from 'http';
 import { Server as SocketIOServer, Socket } from 'socket.io';
-import { verifyToken } from './auth';
+import { verifyAccessToken } from './auth';
+import { registerCallRoom } from './call-signaling';
 import { QueueSocketService } from '@/services/queue-socket.service';
 import { DashboardSocketService } from '@/services/dashboard-socket.service';
 
@@ -28,6 +29,8 @@ export function initializeSocketServer(httpServer: HTTPServer): SocketIOServer {
       credentials: true,
     },
     transports: ['websocket', 'polling'],
+    // Leave other upgrade requests (Next.js hot reload) alone
+    destroyUpgrade: false,
     pingTimeout: 60000,
     pingInterval: 25000,
   });
@@ -67,7 +70,7 @@ function setupMainNamespace(io: SocketIOServer): void {
         return next(new Error('Authentication token required'));
       }
 
-      const decoded = verifyToken(token);
+      const decoded = verifyAccessToken(token);
       if (!decoded) {
         return next(new Error('Invalid authentication token'));
       }
@@ -161,7 +164,7 @@ function setupCollaborationNamespace(io: SocketIOServer): void {
         return next(new Error('Authentication token required'));
       }
 
-      const decoded = verifyToken(token);
+      const decoded = verifyAccessToken(token);
       if (!decoded) {
         return next(new Error('Invalid authentication token'));
       }
@@ -178,20 +181,8 @@ function setupCollaborationNamespace(io: SocketIOServer): void {
     const userId = socket.data.userId;
     console.log(`Collaboration socket connected: ${socket.id} for user: ${userId}`);
 
-    // Handle session joining
-    socket.on('join_session', (data) => {
-      const { sessionId } = data;
-      socket.join(`session:${sessionId}`);
-
-      // Notify other participants
-      socket.to(`session:${sessionId}`).emit('user_joined_session', {
-        userId,
-        socketId: socket.id,
-        timestamp: new Date().toISOString(),
-      });
-
-      console.log(`User ${userId} joined collaboration session: ${sessionId}`);
-    });
+    // Joining is restricted to the session's two participants
+    registerCallRoom(collabNamespace, socket);
 
     // Handle session leaving
     socket.on('leave_session', (data) => {
@@ -219,6 +210,7 @@ function setupCollaborationNamespace(io: SocketIOServer): void {
       }
 
       socket.to(`session:${sessionId}`).emit('webrtc_offer', {
+        sessionId,
         fromUserId: userId,
         targetUserId,
         offer,
@@ -237,6 +229,7 @@ function setupCollaborationNamespace(io: SocketIOServer): void {
       }
 
       socket.to(`session:${sessionId}`).emit('webrtc_answer', {
+        sessionId,
         fromUserId: userId,
         targetUserId,
         answer,
@@ -247,14 +240,13 @@ function setupCollaborationNamespace(io: SocketIOServer): void {
     socket.on('webrtc_ice_candidate', (data) => {
       const { sessionId, targetUserId, candidate } = data;
 
-      console.log(`ICE candidate from ${userId} to ${targetUserId}: ${candidate.type} ${candidate.protocol}`);
-
       if (!candidate || !candidate.candidate) {
         console.error('Invalid ICE candidate received');
         return;
       }
 
       socket.to(`session:${sessionId}`).emit('webrtc_ice_candidate', {
+        sessionId,
         fromUserId: userId,
         targetUserId,
         candidate,
@@ -357,6 +349,15 @@ function setupCollaborationNamespace(io: SocketIOServer): void {
       });
     });
 
+    // Typing indicators
+    socket.on('typing_start', ({ sessionId }) => {
+      socket.to(`session:${sessionId}`).emit('user_typing', { userId, isTyping: true });
+    });
+
+    socket.on('typing_stop', ({ sessionId }) => {
+      socket.to(`session:${sessionId}`).emit('user_typing', { userId, isTyping: false });
+    });
+
     // Chat events
     socket.on('chat_message', (data) => {
       const { sessionId, message, messageType = 'text' } = data;
@@ -402,7 +403,7 @@ function setupMatchingNamespace(io: SocketIOServer): void {
         return next(new Error('Authentication token required'));
       }
 
-      const decoded = verifyToken(token);
+      const decoded = verifyAccessToken(token);
       if (!decoded) {
         return next(new Error('Invalid authentication token'));
       }
@@ -535,7 +536,7 @@ function setupDashboardNamespace(io: SocketIOServer): void {
         return next(new Error('Authentication token required'));
       }
 
-      const decoded = verifyToken(token);
+      const decoded = verifyAccessToken(token);
       if (!decoded) {
         return next(new Error('Invalid authentication token'));
       }

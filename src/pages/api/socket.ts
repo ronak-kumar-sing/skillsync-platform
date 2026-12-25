@@ -4,13 +4,13 @@ import { Server as SocketIOServer } from 'socket.io';
 import { initializeSocketServer } from '@/lib/socket-server';
 
 // Extend NextApiResponse to include socket server
-interface NextApiResponseWithSocket extends NextApiResponse {
+type NextApiResponseWithSocket = NextApiResponse & {
   socket: {
     server: HTTPServer & {
       io?: SocketIOServer;
     };
   };
-}
+};
 
 export default function handler(req: NextApiRequest, res: NextApiResponseWithSocket) {
   if (!res.socket.server.io) {

@@ -168,6 +168,8 @@ export interface AuthUser {
   isVerified: boolean;
   avatarUrl?: string | null;
   timezone: string;
+  isOnboarded?: boolean;
+  profileComplete?: boolean;
 }
 
 // User Profile Management Types

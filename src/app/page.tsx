@@ -24,7 +24,7 @@ export default function Home() {
               </span>
             </h1>
             <p className="text-xl md:text-2xl text-white/70 max-w-3xl mx-auto">
-              Connect, learn, and grow with AI-powered peer-to-peer learning through instant video calls
+              Connect, learn, and grow through peer-to-peer learning over video calls
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               <Link href="/auth">
@@ -54,7 +54,7 @@ export default function Home() {
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
                     </svg>
                   </div>
-                  <h3 className="text-xl font-semibold text-white">AI-Powered Matching</h3>
+                  <h3 className="text-xl font-semibold text-white">Skill-Based Matching</h3>
                   <p className="text-white/70">
                     Our intelligent algorithm connects you with the perfect learning partners based on skills, goals, and compatibility.
                   </p>
@@ -103,30 +103,6 @@ export default function Home() {
             </motion.div>
           </div>
 
-          {/* Stats Section */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 0.8 }}
-          >
-            <GlassCard className="p-8">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-8 text-center">
-                <div>
-                  <div className="text-3xl font-bold text-white mb-2">10,000+</div>
-                  <div className="text-white/70">Active Learners</div>
-                </div>
-                <div>
-                  <div className="text-3xl font-bold text-white mb-2">50,000+</div>
-                  <div className="text-white/70">Learning Sessions</div>
-                </div>
-                <div>
-                  <div className="text-3xl font-bold text-white mb-2">95%</div>
-                  <div className="text-white/70">Match Success Rate</div>
-                </div>
-              </div>
-            </GlassCard>
-          </motion.div>
-
           {/* CTA Section */}
           <motion.div
             initial={{ opacity: 0, y: 20 }}
@@ -138,7 +114,7 @@ export default function Home() {
               Ready to start learning?
             </h2>
             <p className="text-lg text-white/70 max-w-2xl mx-auto">
-              Join thousands of learners and start your journey today. Connect with peers, share knowledge, and grow together.
+              Create a free account and start your journey today. Connect with peers, share knowledge, and grow together.
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               <Link href="/auth">

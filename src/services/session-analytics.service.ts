@@ -254,26 +254,28 @@ export class SessionAnalyticsService {
       }
 
       if (filters.search) {
-        where.OR = [
-          ...where.OR,
-          {
-            topics: {
-              hasSome: [filters.search]
+        // AND, so the search narrows the user's own sessions and never widens them
+        where.AND = [{
+          OR: [
+            {
+              topics: {
+                hasSome: [filters.search]
+              }
+            },
+            {
+              feedbackInitiator: {
+                contains: filters.search,
+                mode: 'insensitive'
+              }
+            },
+            {
+              feedbackPartner: {
+                contains: filters.search,
+                mode: 'insensitive'
+              }
             }
-          },
-          {
-            feedbackInitiator: {
-              contains: filters.search,
-              mode: 'insensitive'
-            }
-          },
-          {
-            feedbackPartner: {
-              contains: filters.search,
-              mode: 'insensitive'
-            }
-          }
-        ];
+          ]
+        }];
       }
 
       // Get total count
@@ -340,7 +342,7 @@ export class SessionAnalyticsService {
         where: { id: sessionId }
       });
 
-      if (!session) {
+      if (!session || (session.initiatorId !== userId && session.partnerId !== userId)) {
         throw new Error('Session not found');
       }
 

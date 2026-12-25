@@ -56,7 +56,7 @@ export class AchievementService {
           continue; // User already has this achievement
         }
 
-        const criteria = achievement.criteria as AchievementCriteria;
+        const criteria = achievement.criteria as unknown as AchievementCriteria;
         const isEarned = await this.checkAchievementCriteria(userId, criteria, userStats);
 
         if (isEarned) {
@@ -195,11 +195,12 @@ export class AchievementService {
       // Calculate progress for available achievements
       const inProgress = await Promise.all(
         availableAchievements.map(async (achievement) => {
-          const criteria = achievement.criteria as AchievementCriteria;
+          const criteria = achievement.criteria as unknown as AchievementCriteria;
           const progress = await this.calculateAchievementProgress(userId, criteria, userStats);
 
           return {
             ...achievement,
+            rarity: achievement.rarity as Achievement['rarity'],
             progress: Math.min(progress.percentage, 100),
             progressText: progress.text
           };
@@ -228,7 +229,7 @@ export class AchievementService {
     userStats: any
   ): Promise<{ percentage: number; text: string }> {
     let current = 0;
-    let target = criteria.threshold;
+    const target = criteria.threshold;
     let unit = '';
 
     switch (criteria.type) {
@@ -313,7 +314,7 @@ export class AchievementService {
     currentUserId?: string;
   }> {
     try {
-      let whereClause: any = {};
+      const whereClause: any = {};
       let orderBy: any = {};
 
       // Apply time-based filtering
@@ -480,7 +481,7 @@ export class AchievementService {
         totalAchievements,
         totalPointsAwarded: totalPointsAwarded._sum.achievementPoints || 0,
         mostEarnedAchievement: mostEarnedAchievement as any,
-        rareAchievements
+        rareAchievements: rareAchievements as Achievement[]
       };
     } catch (error) {
       console.error('Error getting achievement stats:', error);

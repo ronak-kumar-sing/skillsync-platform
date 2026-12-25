@@ -162,9 +162,10 @@ export function ConnectionStatusIndicator({
           variant="dark"
           blur="md"
           className={cn(
-            'flex items-center gap-2 px-3 py-2 transition-all duration-200',
+            'px-3 py-2 transition-all duration-200',
             colorClasses[statusInfo.color as keyof typeof colorClasses]
           )}
+          contentClassName="flex items-center gap-2"
         >
           {/* Status Icon */}
           <div className="flex-shrink-0">

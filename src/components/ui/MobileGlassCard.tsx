@@ -1,7 +1,7 @@
 'use client';
 
 import React, { ReactNode, forwardRef } from 'react';
-import { motion } from 'framer-motion';
+import { motion, type Variants } from 'framer-motion';
 import { cn } from '@/utils';
 import { useResponsive } from './ResponsiveProvider';
 import { usePerformance } from './PerformanceProvider';
@@ -97,7 +97,7 @@ export const MobileGlassCard = forwardRef<HTMLDivElement, MobileGlassCardProps>(
   ].filter(Boolean).flat() : [];
 
   // Animation variants
-  const cardVariants = {
+  const cardVariants: Variants = {
     initial: {
       opacity: 0,
       y: 20,

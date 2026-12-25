@@ -30,7 +30,7 @@ export function ChatOverlay({
   const [dragOver, setDragOver] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const typingTimeoutRef = useRef<NodeJS.Timeout>();
+  const typingTimeoutRef = useRef<NodeJS.Timeout | undefined>(undefined);
 
   // Auto-scroll to bottom when new messages arrive
   useEffect(() => {
@@ -230,7 +230,7 @@ export function ChatOverlay({
 
   return (
     <div className={`fixed bottom-4 right-4 w-80 h-96 z-50 ${className}`}>
-      <GlassCard className="h-full flex flex-col">
+      <GlassCard className="h-full" contentClassName="h-full flex flex-col">
         {/* Header */}
         <div className="flex items-center justify-between p-3 border-b border-white/10">
           <div className="flex items-center gap-2">
@@ -292,7 +292,7 @@ export function ChatOverlay({
             <div className="flex-1">
               <GlassInput
                 value={message}
-                onChange={handleInputChange}
+                onChange={(e) => handleInputChange(e.target.value)}
                 placeholder="Type a message..."
                 className="text-sm"
                 onKeyDown={(e) => {

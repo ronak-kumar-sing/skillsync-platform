@@ -27,7 +27,7 @@ export function createSocket(namespace: string = '/', token?: string): Socket {
 
   if (sockets.has(socketKey)) {
     const existingSocket = sockets.get(socketKey)!;
-    if (existingSocket.connected || existingSocket.connecting) {
+    if (existingSocket.connected || existingSocket.active) {
       return existingSocket;
     } else {
       // Clean up disconnected socket
@@ -47,7 +47,6 @@ export function createSocket(namespace: string = '/', token?: string): Socket {
     reconnectionAttempts: 5,
     reconnectionDelay: 1000,
     reconnectionDelayMax: 5000,
-    maxReconnectionAttempts: 5,
     timeout: 20000,
     transports: ['websocket', 'polling'],
   });
@@ -147,7 +146,7 @@ export function waitForConnection(socket: Socket, timeout: number = 10000): Prom
     socket.on('connect', onConnect);
     socket.on('connect_error', onError);
 
-    if (!socket.connected && !socket.connecting) {
+    if (!socket.connected && !socket.active) {
       socket.connect();
     }
   });

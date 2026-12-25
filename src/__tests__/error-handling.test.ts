@@ -14,7 +14,6 @@ import {
   safeAsync
 } from '@/lib/error-handling';
 import { logger } from '@/lib/logging';
-import { getBrowserInfo, getFeatureSupport, isSupported } from '@/lib/browser-detection';
 
 // Mock fetch for testing
 global.fetch = vi.fn();
@@ -88,17 +87,17 @@ describe('Error Handling System', () => {
 
     it('should respect max attempts', async () => {
       const operation = vi.fn().mockImplementation(() => {
-        throw new Error('Always fails');
+        throw new Error('Network error: always fails');
       });
 
-      await expect(withRetry(operation, { maxAttempts: 2 })).rejects.toThrow('Always fails');
+      await expect(withRetry(operation, { maxAttempts: 2 })).rejects.toThrow('always fails');
       expect(operation).toHaveBeenCalledTimes(2);
     });
 
     it('should call onRetry callback', async () => {
       const onRetry = vi.fn();
       const operation = vi.fn()
-        .mockRejectedValueOnce(new Error('First fail'))
+        .mockRejectedValueOnce(new Error('Network error: first fail'))
         .mockResolvedValueOnce('success');
 
       await withRetry(operation, {
@@ -282,15 +281,21 @@ describe('Browser Detection', () => {
     }
   };
 
+  // The detector reads the browser once, when the module loads
+  const load = async () => {
+    vi.resetModules();
+    return import('@/lib/browser-detection');
+  };
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   beforeEach(() => {
-    Object.defineProperty(global, 'navigator', {
-      value: mockNavigator,
-      writable: true
-    });
+    vi.stubGlobal('navigator', mockNavigator);
 
     // Mock document
-    Object.defineProperty(global, 'document', {
-      value: {
+    vi.stubGlobal('document', {
         createElement: vi.fn().mockReturnValue({
           getContext: vi.fn().mockReturnValue({})
         }),
@@ -298,13 +303,10 @@ describe('Browser Detection', () => {
           requestFullscreen: vi.fn(),
           webkitRequestFullscreen: vi.fn()
         }
-      },
-      writable: true
-    });
+      });
 
     // Mock window object
-    Object.defineProperty(global, 'window', {
-      value: {
+    vi.stubGlobal('window', {
         RTCPeerConnection: vi.fn(),
         WebSocket: vi.fn(),
         localStorage: {
@@ -323,13 +325,13 @@ describe('Browser Detection', () => {
         IntersectionObserver: vi.fn(),
         ResizeObserver: vi.fn(),
         WebAssembly: {},
-        fetch: vi.fn()
-      },
-      writable: true
-    });
+        fetch: vi.fn(),
+        navigator: mockNavigator
+      });
   });
 
-  it('should detect browser information', () => {
+  it('should detect browser information', async () => {
+    const { getBrowserInfo } = await load();
     const browserInfo = getBrowserInfo();
 
     expect(browserInfo.name).toBe('Chrome');
@@ -338,7 +340,8 @@ describe('Browser Detection', () => {
     expect(browserInfo.isMobile).toBe(false);
   });
 
-  it('should detect feature support', () => {
+  it('should detect feature support', async () => {
+    const { getFeatureSupport } = await load();
     const featureSupport = getFeatureSupport();
 
     expect(featureSupport.webrtc.supported).toBe(true);
@@ -346,7 +349,8 @@ describe('Browser Detection', () => {
     expect(featureSupport.networking.supported).toBe(true);
   });
 
-  it('should determine overall support', () => {
+  it('should determine overall support', async () => {
+    const { isSupported } = await load();
     const support = isSupported();
 
     expect(support.supported).toBe(true);
@@ -354,7 +358,7 @@ describe('Browser Detection', () => {
     expect(support.recommendations).toHaveLength(0);
   });
 
-  it('should detect unsupported browser', () => {
+  it('should detect unsupported browser', async () => {
     // Mock IE user agent
     mockNavigator.userAgent = 'Mozilla/4.0 (compatible; MSIE 8.0; Windows NT 6.1; Trident/4.0)';
 
@@ -362,6 +366,7 @@ describe('Browser Detection', () => {
     delete (global.window as any).RTCPeerConnection;
     delete (global.window as any).WebSocket;
 
+    const { isSupported } = await load();
     const support = isSupported();
 
     expect(support.supported).toBe(false);

@@ -23,8 +23,7 @@ export function GamificationDashboard({ className = '' }: GamificationDashboardP
   const { triggerTest } = useTestAchievements();
 
   // Calculate user's leaderboard position
-  const userRank = leaderboard.leaderboard.userRank ||
-    leaderboard.leaderboard.entries.findIndex(entry => entry.userId === 'current-user') + 1 || null;
+  const userRank = leaderboard.userRank ?? null;
 
   const tabs = [
     { id: 'overview', label: 'Overview', icon: '📊' },
@@ -219,7 +218,7 @@ export function GamificationDashboard({ className = '' }: GamificationDashboardP
             <div className="text-center py-8">
               <div className="text-white/60 mb-2">All achievements unlocked!</div>
               <div className="text-white/40 text-sm">
-                You're a SkillSync master! 🎉
+                You&apos;re a SkillSync master! 🎉
               </div>
             </div>
           )}
@@ -252,7 +251,7 @@ export function GamificationDashboard({ className = '' }: GamificationDashboardP
             </div>
           ) : (
             <div className="space-y-2">
-              {leaderboard.leaderboard.entries.slice(0, 5).map((entry, index) => (
+              {leaderboard.entries.slice(0, 5).map((entry, index) => (
                 <motion.div
                   key={entry.userId}
                   initial={{ opacity: 0, x: -10 }}

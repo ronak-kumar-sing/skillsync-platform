@@ -131,7 +131,7 @@ describe('ConnectionStatusIndicator', () => {
       />
     );
 
-    expect(screen.getByText('Connecting...')).toBeInTheDocument();
+    expect(screen.getAllByText('Connecting...')[0]).toBeInTheDocument();
   });
 
   it('shows connected state with quality', () => {
@@ -142,7 +142,7 @@ describe('ConnectionStatusIndicator', () => {
       />
     );
 
-    expect(screen.getByText('Good')).toBeInTheDocument();
+    expect(screen.getAllByText('Good')[0]).toBeInTheDocument();
   });
 
   it('shows failed state', () => {
@@ -153,7 +153,7 @@ describe('ConnectionStatusIndicator', () => {
       />
     );
 
-    expect(screen.getByText('Disconnected')).toBeInTheDocument();
+    expect(screen.getAllByText('Disconnected')[0]).toBeInTheDocument();
   });
 
   it('shows different quality levels', () => {
@@ -170,7 +170,7 @@ describe('ConnectionStatusIndicator', () => {
       />
     );
 
-    expect(screen.getByText('Excellent')).toBeInTheDocument();
+    expect(screen.getAllByText('Excellent')[0]).toBeInTheDocument();
 
     const poorQuality = {
       ...mockConnectionQuality,
@@ -189,7 +189,7 @@ describe('ConnectionStatusIndicator', () => {
       </PerformanceProvider>
     );
 
-    expect(screen.getByText('Poor')).toBeInTheDocument();
+    expect(screen.getAllByText('Poor')[0]).toBeInTheDocument();
   });
 });
 
@@ -205,7 +205,8 @@ describe('ParticipantVideo', () => {
       />
     );
 
-    expect(screen.getByText('Test User')).toBeInTheDocument();
+    // shown in the placeholder and in the name label
+    expect(screen.getAllByText('Test User').length).toBeGreaterThan(0);
   });
 
   it('shows local participant indicator', () => {
@@ -213,12 +214,12 @@ describe('ParticipantVideo', () => {
       <ParticipantVideo
         stream={mockStream}
         isLocal={true}
-        participantName="You"
+        participantName="Alex"
         layout="grid"
       />
     );
 
-    expect(screen.getByText('You (You)')).toBeInTheDocument();
+    expect(screen.getByText('Alex (You)')).toBeInTheDocument();
   });
 
   it('shows camera off state', () => {
@@ -244,9 +245,7 @@ describe('ParticipantVideo', () => {
       />
     );
 
-    // The muted indicator should be present (red microphone icon)
-    const mutedIndicator = screen.getByRole('generic');
-    expect(mutedIndicator).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Microphone muted' })).toBeInTheDocument();
   });
 
   it('shows screen sharing indicator', () => {

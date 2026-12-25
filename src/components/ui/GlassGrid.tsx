@@ -1,7 +1,7 @@
 'use client';
 
 import { forwardRef, HTMLAttributes } from 'react';
-import { motion } from 'framer-motion';
+import { motion, type Variants } from 'framer-motion';
 import { cn } from '@/utils';
 import { usePerformance } from './PerformanceProvider';
 import { useAccessibility } from './AccessibilityProvider';
@@ -64,7 +64,7 @@ const GlassGrid = forwardRef<HTMLDivElement, GlassGridProps>(
 
     const shouldAnimate = animated && enableAnimations && !reducedMotion;
 
-    const containerVariants = {
+    const containerVariants: Variants = {
       hidden: { opacity: 0 },
       visible: {
         opacity: 1,
@@ -75,7 +75,7 @@ const GlassGrid = forwardRef<HTMLDivElement, GlassGridProps>(
       }
     };
 
-    const itemVariants = {
+    const itemVariants: Variants = {
       hidden: { opacity: 0, y: 20 },
       visible: {
         opacity: 1,

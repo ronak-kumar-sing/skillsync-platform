@@ -1,7 +1,7 @@
 {
   "name": "SkillSync Platform",
   "short_name": "SkillSync",
-  "description": "A comprehensive peer-to-peer learning platform with AI-powered matching and video collaboration",
+  "description": "A comprehensive peer-to-peer learning platform with skill-based matching and video calls",
   "theme_color": "#0ea5e9",
   "background_color": "#0a0a0a",
   "display": "standalone",

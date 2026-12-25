@@ -14,50 +14,52 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
-// Mock authentication hook
-vi.mock('@/hooks/useAuth', () => ({
-  useAuth: () => ({
-    user: {
-      id: 'user-123',
-      email: 'test@example.com',
-      username: 'testuser',
-      isVerified: true,
-    },
-    isAuthenticated: true,
-    login: vi.fn(),
-    logout: vi.fn(),
-    register: vi.fn(),
-  }),
+// Mocks follow the shapes the real hooks return, and a test can override them
+const mocks = vi.hoisted(() => ({
+  useAuth: vi.fn(),
+  useWebRTC: vi.fn(),
+  socket: { emit: vi.fn(), on: vi.fn(), off: vi.fn() },
 }));
 
-// Mock WebRTC hook
-vi.mock('@/hooks/useWebRTC', () => ({
-  useWebRTC: () => ({
-    localStream: null,
-    remoteStream: null,
-    isConnected: false,
-    isConnecting: false,
-    connectionQuality: 'good',
-    startCall: vi.fn(),
-    endCall: vi.fn(),
-    toggleMute: vi.fn(),
-    toggleVideo: vi.fn(),
-    isMuted: false,
-    isVideoEnabled: true,
-  }),
-}));
-
-// Mock Socket.io hook
+vi.mock('@/hooks/useAuth', () => ({ useAuth: mocks.useAuth }));
+vi.mock('@/hooks/useWebRTC', () => ({ useWebRTC: mocks.useWebRTC }));
 vi.mock('@/hooks/useSocket', () => ({
-  useSocket: () => ({
-    socket: {
-      emit: vi.fn(),
-      on: vi.fn(),
-      off: vi.fn(),
-    },
-    isConnected: true,
-  }),
+  useSocket: () => ({ socket: mocks.socket, isConnected: true }),
 }));
+
+const authState = (overrides = {}) => ({
+  user: null,
+  isAuthenticated: false,
+  isLoading: false,
+  error: null,
+  login: vi.fn(),
+  logout: vi.fn(),
+  register: vi.fn(),
+  clearError: vi.fn(),
+  ...overrides,
+});
+
+const webRTCState = (overrides = {}) => ({
+  connectionState: 'new',
+  isConnected: false,
+  isConnecting: false,
+  localStream: null,
+  remoteStream: null,
+  isVideoEnabled: true,
+  isAudioEnabled: true,
+  isScreenSharing: false,
+  connectionQuality: null,
+  currentQualityLevel: 'auto',
+  startConnection: vi.fn(),
+  closeConnection: vi.fn(),
+  toggleVideo: vi.fn(),
+  toggleAudio: vi.fn(),
+  startScreenShare: vi.fn(),
+  stopScreenShare: vi.fn(),
+  error: null,
+  clearError: vi.fn(),
+  ...overrides,
+});
 
 // Test wrapper component
 const TestWrapper = ({ children }: { children: React.ReactNode }) => {
@@ -82,6 +84,8 @@ describe('Component Tests', () => {
   beforeEach(() => {
     user = userEvent.setup();
     vi.clearAllMocks();
+    mocks.useAuth.mockReturnValue(authState());
+    mocks.useWebRTC.mockReturnValue(webRTCState());
   });
 
   describe('Authentication Components', () => {
@@ -153,14 +157,7 @@ describe('Component Tests', () => {
       });
 
       it('should show loading state during submission', async () => {
-        const mockLogin = vi.fn().mockImplementation(() => new Promise(resolve => setTimeout(resolve, 1000)));
-        vi.mocked(await import('@/hooks/useAuth')).useAuth.mockReturnValue({
-          user: null,
-          isAuthenticated: false,
-          login: mockLogin,
-          logout: vi.fn(),
-          register: vi.fn(),
-        });
+        mocks.useAuth.mockReturnValue(authState({ isLoading: true }));
 
         const { LoginForm } = await import('@/components/auth/LoginForm');
 
@@ -170,16 +167,8 @@ describe('Component Tests', () => {
           </TestWrapper>
         );
 
-        const emailInput = screen.getByLabelText(/email/i);
-        const passwordInput = screen.getByLabelText(/password/i);
-        const submitButton = screen.getByRole('button', { name: /sign in/i });
-
-        await user.type(emailInput, 'test@example.com');
-        await user.type(passwordInput, 'password123');
-        await user.click(submitButton);
-
-        expect(screen.getByText(/signing in/i)).toBeInTheDocument();
-        expect(submitButton).toBeDisabled();
+        expect(screen.getByRole('button', { name: /signing in/i })).toBeDisabled();
+        expect(screen.getByLabelText(/email/i)).toBeDisabled();
       });
     });
 
@@ -195,7 +184,7 @@ describe('Component Tests', () => {
 
         expect(screen.getByLabelText(/email/i)).toBeInTheDocument();
         expect(screen.getByLabelText(/username/i)).toBeInTheDocument();
-        expect(screen.getByLabelText(/password/i)).toBeInTheDocument();
+        expect(screen.getByLabelText(/^password$/i)).toBeInTheDocument();
         expect(screen.getByLabelText(/timezone/i)).toBeInTheDocument();
         expect(screen.getByRole('button', { name: /create account/i })).toBeInTheDocument();
       });
@@ -209,8 +198,10 @@ describe('Component Tests', () => {
           </TestWrapper>
         );
 
-        const passwordInput = screen.getByLabelText(/password/i);
+        const passwordInput = screen.getByLabelText(/^password$/i);
         await user.type(passwordInput, 'weak');
+        // The form validates when it is submitted
+        await user.click(screen.getByRole('button', { name: /create account/i }));
 
         await waitFor(() => {
           expect(screen.getByText(/password must be at least 8 characters/i)).toBeInTheDocument();
@@ -237,7 +228,8 @@ describe('Component Tests', () => {
 
         await user.type(screen.getByLabelText(/email/i), 'test@example.com');
         await user.type(screen.getByLabelText(/username/i), 'testuser');
-        await user.type(screen.getByLabelText(/password/i), 'StrongPass123!');
+        await user.type(screen.getByLabelText(/^password$/i), 'StrongPass123!');
+        await user.type(screen.getByLabelText(/confirm password/i), 'StrongPass123!');
         await user.selectOptions(screen.getByLabelText(/timezone/i), 'America/New_York');
         await user.click(screen.getByRole('button', { name: /create account/i }));
 
@@ -262,13 +254,13 @@ describe('Component Tests', () => {
           <GlassButton variant="primary">Primary Button</GlassButton>
         );
 
-        expect(screen.getByRole('button')).toHaveClass('glass-primary');
+        expect(screen.getByRole('button')).toHaveClass('text-primary-300');
 
         rerender(<GlassButton variant="secondary">Secondary Button</GlassButton>);
-        expect(screen.getByRole('button')).toHaveClass('glass-secondary');
+        expect(screen.getByRole('button')).toHaveClass('text-secondary-300');
 
         rerender(<GlassButton variant="accent">Accent Button</GlassButton>);
-        expect(screen.getByRole('button')).toHaveClass('glass-accent');
+        expect(screen.getByRole('button')).toHaveClass('text-accent-300');
       });
 
       it('should handle click events', async () => {
@@ -285,6 +277,7 @@ describe('Component Tests', () => {
         const { GlassButton } = await import('@/components/ui/GlassButton');
 
         render(<GlassButton loading>Loading Button</GlassButton>);
+
 
         expect(screen.getByRole('button')).toBeDisabled();
         expect(screen.getByText(/loading/i)).toBeInTheDocument();
@@ -352,7 +345,8 @@ describe('Component Tests', () => {
         await user.type(input, 'test input');
 
         expect(handleChange).toHaveBeenCalledTimes(10); // Once per character
-        expect(handleChange).toHaveBeenLastCalledWith('test input');
+        // A native input hands the handler a change event
+        expect(handleChange.mock.lastCall?.[0].target.value).toBe('test input');
       });
 
       it('should display error messages', async () => {
@@ -366,7 +360,9 @@ describe('Component Tests', () => {
         );
 
         expect(screen.getByText('This field is required')).toBeInTheDocument();
-        expect(screen.getByPlaceholderText('Enter text')).toHaveClass('error');
+        const input = screen.getByPlaceholderText('Enter text');
+        expect(input).toHaveAttribute('aria-invalid', 'true');
+        expect(input).toHaveAccessibleDescription('This field is required');
       });
 
       it('should be disabled when disabled prop is true', async () => {
@@ -387,217 +383,155 @@ describe('Component Tests', () => {
 
   describe('Feature Components', () => {
     describe('VideoCallComponent', () => {
-      it('should render video call interface', async () => {
+      const renderCall = async () => {
         const { VideoCallComponent } = await import('@/components/features/VideoCallComponent');
+        const { AccessibilityProvider } = await import('@/components/ui/AccessibilityProvider');
 
         render(
-          <TestWrapper>
+          <AccessibilityProvider>
             <VideoCallComponent sessionId="session-123" />
-          </TestWrapper>
+          </AccessibilityProvider>
         );
+      };
 
-        expect(screen.getByText(/video call/i)).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: /mute/i })).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: /camera/i })).toBeInTheDocument();
+      it('should render video call interface', async () => {
+        await renderCall();
+
+        expect(screen.getByRole('application', { name: /video call/i })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /mute microphone/i })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /turn off camera/i })).toBeInTheDocument();
         expect(screen.getByRole('button', { name: /end call/i })).toBeInTheDocument();
       });
 
       it('should handle mute toggle', async () => {
-        const mockToggleMute = vi.fn();
-        vi.mocked(await import('@/hooks/useWebRTC')).useWebRTC.mockReturnValue({
-          localStream: null,
-          remoteStream: null,
-          isConnected: true,
-          isConnecting: false,
-          connectionQuality: 'good',
-          startCall: vi.fn(),
-          endCall: vi.fn(),
-          toggleMute: mockToggleMute,
-          toggleVideo: vi.fn(),
-          isMuted: false,
-          isVideoEnabled: true,
-        });
+        const toggleAudio = vi.fn();
+        mocks.useWebRTC.mockReturnValue(webRTCState({ isConnected: true, toggleAudio }));
 
-        const { VideoCallComponent } = await import('@/components/features/VideoCallComponent');
+        await renderCall();
 
-        render(
-          <TestWrapper>
-            <VideoCallComponent sessionId="session-123" />
-          </TestWrapper>
-        );
-
-        await user.click(screen.getByRole('button', { name: /mute/i }));
-        expect(mockToggleMute).toHaveBeenCalledTimes(1);
+        await user.click(screen.getByRole('button', { name: /mute microphone/i }));
+        expect(toggleAudio).toHaveBeenCalledTimes(1);
       });
 
       it('should show connection status', async () => {
-        vi.mocked(await import('@/hooks/useWebRTC')).useWebRTC.mockReturnValue({
-          localStream: null,
-          remoteStream: null,
-          isConnected: false,
-          isConnecting: true,
-          connectionQuality: 'poor',
-          startCall: vi.fn(),
-          endCall: vi.fn(),
-          toggleMute: vi.fn(),
-          toggleVideo: vi.fn(),
-          isMuted: false,
-          isVideoEnabled: true,
-        });
-
-        const { VideoCallComponent } = await import('@/components/features/VideoCallComponent');
-
-        render(
-          <TestWrapper>
-            <VideoCallComponent sessionId="session-123" />
-          </TestWrapper>
+        mocks.useWebRTC.mockReturnValue(
+          webRTCState({ isConnecting: true, connectionState: 'connecting' })
         );
 
-        expect(screen.getByText(/connecting/i)).toBeInTheDocument();
+        await renderCall();
+
+        // The paragraph on screen; the same words are also announced to screen readers
+        expect(screen.getByText('Connecting to call...', { selector: 'p' })).toBeInTheDocument();
       });
     });
 
     describe('DashboardOverview', () => {
+      const renderOverview = async () => {
+        const { DashboardOverview } = await import('@/components/features/DashboardOverview');
+        render(<DashboardOverview />);
+      };
+
       it('should render dashboard metrics', async () => {
-        // Mock API response
         global.fetch = vi.fn().mockResolvedValue({
           ok: true,
           json: () => Promise.resolve({
             success: true,
-            data: {
-              onlineUsers: 150,
-              activeMatches: 25,
+            stats: {
+              totalUsers: 150,
+              activeUsers: 25,
               totalSessions: 1250,
               averageRating: 4.6,
+              matchSuccessRate: 80,
+              totalSkillsLearned: 42,
             },
           }),
         });
 
-        const { DashboardOverview } = await import('@/components/features/DashboardOverview');
-
-        render(
-          <TestWrapper>
-            <DashboardOverview />
-          </TestWrapper>
-        );
+        await renderOverview();
 
         await waitFor(() => {
-          expect(screen.getByText('150')).toBeInTheDocument(); // Online users
-          expect(screen.getByText('25')).toBeInTheDocument(); // Active matches
-          expect(screen.getByText('1,250')).toBeInTheDocument(); // Total sessions
-          expect(screen.getByText('4.6')).toBeInTheDocument(); // Average rating
+          expect(screen.getByText('150')).toBeInTheDocument();
         });
+        expect(screen.getByText('25')).toBeInTheDocument();
+        expect(screen.getByText((1250).toLocaleString())).toBeInTheDocument();
+        expect(screen.getByText('4.6')).toBeInTheDocument();
+        expect(screen.getByText('80.0%')).toBeInTheDocument();
+        // The API gives no trend data, so the cards must not invent any
+        expect(screen.queryByText(/^\+[\d.]+%?$/)).not.toBeInTheDocument();
       });
 
       it('should handle loading state', async () => {
-        // Mock slow API response
-        global.fetch = vi.fn().mockImplementation(() =>
-          new Promise(resolve => setTimeout(resolve, 1000))
-        );
+        global.fetch = vi.fn().mockImplementation(() => new Promise(() => {}));
 
-        const { DashboardOverview } = await import('@/components/features/DashboardOverview');
+        await renderOverview();
 
-        render(
-          <TestWrapper>
-            <DashboardOverview />
-          </TestWrapper>
-        );
-
-        expect(screen.getByText(/loading/i)).toBeInTheDocument();
+        expect(screen.getByRole('status', { name: /loading/i })).toBeInTheDocument();
       });
 
       it('should handle error state', async () => {
-        // Mock API error
         global.fetch = vi.fn().mockRejectedValue(new Error('API Error'));
+        const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
-        const { DashboardOverview } = await import('@/components/features/DashboardOverview');
-
-        render(
-          <TestWrapper>
-            <DashboardOverview />
-          </TestWrapper>
-        );
+        await renderOverview();
 
         await waitFor(() => {
-          expect(screen.getByText(/error loading dashboard data/i)).toBeInTheDocument();
+          expect(screen.getByRole('alert')).toHaveTextContent('Failed to load dashboard stats');
         });
+        consoleSpy.mockRestore();
       });
     });
 
     describe('AchievementNotification', () => {
-      it('should render achievement notification', async () => {
-        const mockAchievement = {
+      const notification = {
+        id: 'notification-1',
+        achievement: {
           id: 'achievement-1',
           name: 'First Session',
           description: 'Complete your first learning session',
-          iconUrl: '/icons/first-session.png',
           category: 'milestone',
           points: 10,
           rarity: 'common' as const,
-        };
+        },
+        earnedAt: new Date(),
+        isNew: true,
+        showAnimation: true,
+      };
 
+      // Renders the component, delivering one notification unless told not to
+      const renderNotification = async (deliver = true) => {
         const { AchievementNotification } = await import('@/components/features/AchievementNotification');
+        const { achievementNotificationService } = await import('@/services/achievement-notification.service');
 
-        render(
-          <AchievementNotification
-            achievement={mockAchievement}
-            isVisible={true}
-            onClose={vi.fn()}
-          />
-        );
+        const subscribe = vi
+          .spyOn(achievementNotificationService, 'subscribe')
+          .mockImplementation(listener => {
+            if (deliver) listener(notification);
+            return () => {};
+          });
+        const skip = vi.spyOn(achievementNotificationService, 'skipCurrent').mockImplementation(() => {});
+
+        render(<AchievementNotification />);
+        return { subscribe, skip };
+      };
+
+      it('should render achievement notification', async () => {
+        await renderNotification();
 
         expect(screen.getByText('Achievement Unlocked!')).toBeInTheDocument();
         expect(screen.getByText('First Session')).toBeInTheDocument();
         expect(screen.getByText('Complete your first learning session')).toBeInTheDocument();
-        expect(screen.getByText('10 points')).toBeInTheDocument();
+        expect(screen.getByText('+10')).toBeInTheDocument();
       });
 
       it('should handle close action', async () => {
-        const mockOnClose = vi.fn();
-        const mockAchievement = {
-          id: 'achievement-1',
-          name: 'First Session',
-          description: 'Complete your first learning session',
-          iconUrl: '/icons/first-session.png',
-          category: 'milestone',
-          points: 10,
-          rarity: 'common' as const,
-        };
-
-        const { AchievementNotification } = await import('@/components/features/AchievementNotification');
-
-        render(
-          <AchievementNotification
-            achievement={mockAchievement}
-            isVisible={true}
-            onClose={mockOnClose}
-          />
-        );
+        const { skip } = await renderNotification();
 
         await user.click(screen.getByRole('button', { name: /close/i }));
-        expect(mockOnClose).toHaveBeenCalledTimes(1);
+        expect(skip).toHaveBeenCalledTimes(1);
       });
 
       it('should not render when not visible', async () => {
-        const mockAchievement = {
-          id: 'achievement-1',
-          name: 'First Session',
-          description: 'Complete your first learning session',
-          iconUrl: '/icons/first-session.png',
-          category: 'milestone',
-          points: 10,
-          rarity: 'common' as const,
-        };
-
-        const { AchievementNotification } = await import('@/components/features/AchievementNotification');
-
-        render(
-          <AchievementNotification
-            achievement={mockAchievement}
-            isVisible={false}
-            onClose={vi.fn()}
-          />
-        );
+        await renderNotification(false);
 
         expect(screen.queryByText('Achievement Unlocked!')).not.toBeInTheDocument();
       });
@@ -605,138 +539,117 @@ describe('Component Tests', () => {
   });
 
   describe('Profile Components', () => {
+    const jsonResponse = (body: unknown) => ({ ok: true, json: () => Promise.resolve(body) });
+
+    beforeEach(() => {
+      global.fetch = vi.fn().mockResolvedValue(jsonResponse({ success: true, data: [] }));
+    });
+
     describe('SkillsManager', () => {
-      it('should render user skills', async () => {
-        const mockSkills = [
-          {
-            id: 'skill-1',
-            skillId: 'js-skill',
-            skill: {
-              id: 'js-skill',
-              name: 'JavaScript',
-              category: 'Programming',
-              description: 'JavaScript programming language',
-              createdAt: new Date(),
-            },
-            proficiencyLevel: 3 as const,
-            verified: false,
-            endorsements: 2,
+      const userSkills = [
+        {
+          id: 'skill-1',
+          skillId: 'js-skill',
+          skill: {
+            id: 'js-skill',
+            name: 'JavaScript',
+            category: 'Programming',
+            description: 'JavaScript programming language',
             createdAt: new Date(),
           },
-        ];
+          proficiencyLevel: 3 as const,
+          verified: false,
+          endorsements: 2,
+          createdAt: new Date(),
+        },
+      ];
 
-        const { SkillsManager } = await import('@/components/profile/SkillsManager');
+      it('should render user skills', async () => {
+        const { default: SkillsManager } = await import('@/components/profile/SkillsManager');
 
-        render(
-          <TestWrapper>
-            <SkillsManager skills={mockSkills} onSkillUpdate={vi.fn()} />
-          </TestWrapper>
-        );
+        render(<SkillsManager userSkills={userSkills} onSkillsChange={vi.fn()} />);
 
         expect(screen.getByText('JavaScript')).toBeInTheDocument();
         expect(screen.getByText('Programming')).toBeInTheDocument();
-        expect(screen.getByText('Level 3')).toBeInTheDocument();
+        expect(screen.getByText('Intermediate')).toBeInTheDocument();
         expect(screen.getByText('2 endorsements')).toBeInTheDocument();
       });
 
       it('should handle skill level updates', async () => {
-        const mockOnSkillUpdate = vi.fn();
-        const mockSkills = [
-          {
-            id: 'skill-1',
-            skillId: 'js-skill',
-            skill: {
-              id: 'js-skill',
-              name: 'JavaScript',
-              category: 'Programming',
-              description: 'JavaScript programming language',
-              createdAt: new Date(),
-            },
-            proficiencyLevel: 3 as const,
-            verified: false,
-            endorsements: 2,
-            createdAt: new Date(),
-          },
-        ];
+        const onSkillsChange = vi.fn();
+        const { default: SkillsManager } = await import('@/components/profile/SkillsManager');
 
-        const { SkillsManager } = await import('@/components/profile/SkillsManager');
+        render(<SkillsManager userSkills={userSkills} onSkillsChange={onSkillsChange} />);
 
-        render(
-          <TestWrapper>
-            <SkillsManager skills={mockSkills} onSkillUpdate={mockOnSkillUpdate} />
-          </TestWrapper>
+        await user.click(screen.getByRole('button', { name: 'Set JavaScript to level 4' }));
+
+        await waitFor(() => expect(onSkillsChange).toHaveBeenCalled());
+        expect(global.fetch).toHaveBeenCalledWith(
+          '/api/profile/skills/js-skill',
+          expect.objectContaining({ method: 'PUT', body: JSON.stringify({ proficiencyLevel: 4 }) })
         );
-
-        // Click edit button
-        await user.click(screen.getByRole('button', { name: /edit/i }));
-
-        // Change skill level
-        const levelSelect = screen.getByDisplayValue('3');
-        await user.selectOptions(levelSelect, '4');
-
-        // Save changes
-        await user.click(screen.getByRole('button', { name: /save/i }));
-
-        expect(mockOnSkillUpdate).toHaveBeenCalledWith('skill-1', { proficiencyLevel: 4 });
       });
     });
 
     describe('LearningGoalsManager', () => {
+      const goal = {
+        id: 'goal-1',
+        title: 'Learn React Hooks',
+        description: 'Master useState and useEffect',
+        targetDate: new Date('2027-12-31'),
+        priority: 'high' as const,
+        status: 'active' as const,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
+
       it('should render learning goals', async () => {
-        const mockGoals = [
-          {
-            id: 'goal-1',
-            title: 'Learn React Hooks',
-            description: 'Master useState and useEffect',
-            targetDate: new Date('2024-12-31'),
-            priority: 'high' as const,
-            status: 'active' as const,
-            createdAt: new Date(),
-            updatedAt: new Date(),
-          },
-        ];
+        const { default: LearningGoalsManager } = await import('@/components/profile/LearningGoalsManager');
 
-        const { LearningGoalsManager } = await import('@/components/profile/LearningGoalsManager');
-
-        render(
-          <TestWrapper>
-            <LearningGoalsManager goals={mockGoals} onGoalUpdate={vi.fn()} />
-          </TestWrapper>
-        );
+        render(<LearningGoalsManager learningGoals={[goal]} onGoalsChange={vi.fn()} />);
 
         expect(screen.getByText('Learn React Hooks')).toBeInTheDocument();
         expect(screen.getByText('Master useState and useEffect')).toBeInTheDocument();
-        expect(screen.getByText('High Priority')).toBeInTheDocument();
-        expect(screen.getByText('Active')).toBeInTheDocument();
+        expect(screen.getByText('high priority')).toBeInTheDocument();
+        expect(screen.getByText('active')).toBeInTheDocument();
       });
 
       it('should handle goal creation', async () => {
-        const mockOnGoalUpdate = vi.fn();
+        const onGoalsChange = vi.fn();
+        const { default: LearningGoalsManager } = await import('@/components/profile/LearningGoalsManager');
 
-        const { LearningGoalsManager } = await import('@/components/profile/LearningGoalsManager');
+        render(<LearningGoalsManager learningGoals={[]} onGoalsChange={onGoalsChange} />);
 
-        render(
-          <TestWrapper>
-            <LearningGoalsManager goals={[]} onGoalUpdate={mockOnGoalUpdate} />
-          </TestWrapper>
-        );
-
-        // Click add goal button
         await user.click(screen.getByRole('button', { name: /add goal/i }));
-
-        // Fill in goal form
         await user.type(screen.getByLabelText(/title/i), 'New Learning Goal');
         await user.type(screen.getByLabelText(/description/i), 'Goal description');
         await user.selectOptions(screen.getByLabelText(/priority/i), 'medium');
-
-        // Submit form
         await user.click(screen.getByRole('button', { name: /create goal/i }));
 
-        expect(mockOnGoalUpdate).toHaveBeenCalledWith({
-          title: 'New Learning Goal',
-          description: 'Goal description',
-          priority: 'medium',
-        });
+        await waitFor(() => expect(onGoalsChange).toHaveBeenCalled());
+        expect(global.fetch).toHaveBeenCalledWith(
+          '/api/profile/goals',
+          expect.objectContaining({
+            method: 'POST',
+            body: JSON.stringify({
+              title: 'New Learning Goal',
+              description: 'Goal description',
+              priority: 'medium',
+            }),
+          })
+        );
+      });
+
+      it('opens a saved goal for editing when the API sends its date as a string', async () => {
+        const { default: LearningGoalsManager } = await import('@/components/profile/LearningGoalsManager');
+        // What JSON.parse gives the page: a string, not a Date
+        const fromApi = { ...goal, targetDate: '2027-12-31T00:00:00.000Z' as unknown as Date };
+
+        render(<LearningGoalsManager learningGoals={[fromApi]} onGoalsChange={vi.fn()} />);
+
+        await user.click(screen.getByRole('button', { name: 'Edit Learn React Hooks' }));
+
+        expect(screen.getByLabelText(/target date/i)).toHaveValue('2027-12-31');
       });
     });
   });
@@ -808,7 +721,7 @@ describe('Component Tests', () => {
         </ErrorBoundary>
       );
 
-      expect(screen.getByText(/something went wrong/i)).toBeInTheDocument();
+      expect(screen.getByText(/unexpected error occurred/i)).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /try again/i })).toBeInTheDocument();
 
       consoleSpy.mockRestore();

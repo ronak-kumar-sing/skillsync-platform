@@ -17,20 +17,26 @@ vi.mock('dompurify', () => ({
   })),
 }));
 
-// Mock Redis
+// Mock Redis with just enough state to count requests in a window
+const redisWindows = vi.hoisted(() => new Map<string, number>());
 vi.mock('ioredis', () => ({
   default: vi.fn(() => ({
-    pipeline: vi.fn(() => ({
-      zremrangebyscore: vi.fn(),
-      zcard: vi.fn(),
-      zadd: vi.fn(),
-      expire: vi.fn(),
-      exec: vi.fn(() => Promise.resolve([[null, 0], [null, 1], [null, 1], [null, 1]])),
-    })),
+    on: vi.fn(),
+    pipeline: vi.fn(() => {
+      let key = '';
+      let countBefore = 0;
+      return {
+        zremrangebyscore: vi.fn((k: string) => { key = k; }),
+        zcard: vi.fn(() => { countBefore = redisWindows.get(key) ?? 0; }),
+        zadd: vi.fn(() => { redisWindows.set(key, countBefore + 1); }),
+        expire: vi.fn(),
+        exec: vi.fn(() => Promise.resolve([[null, 0], [null, countBefore], [null, 1], [null, 1]])),
+      };
+    }),
     get: vi.fn(() => Promise.resolve(null)),
     incr: vi.fn(() => Promise.resolve(1)),
     setex: vi.fn(() => Promise.resolve('OK')),
-    del: vi.fn(() => Promise.resolve(1)),
+    del: vi.fn((k: string) => { redisWindows.delete(k); return Promise.resolve(1); }),
     keys: vi.fn(() => Promise.resolve([])),
     ttl: vi.fn(() => Promise.resolve(-1)),
   })),
@@ -189,7 +195,8 @@ describe('Security Implementation Tests', () => {
 
   describe('PasswordSecurity', () => {
     it('should validate strong passwords', () => {
-      const strongPassword = 'StrongP@ssw0rd123';
+      // no '123' run: the validator rejects that as a common pattern
+      const strongPassword = 'StrongP@ssw0rd!7';
       const result = PasswordSecurity.validatePasswordStrength(strongPassword);
 
       expect(result.isValid).toBe(true);
@@ -409,6 +416,7 @@ describe('Security Implementation Tests', () => {
     let rateLimiter: RateLimiter;
 
     beforeEach(() => {
+      redisWindows.clear();
       rateLimiter = new RateLimiter(
         { windowMs: 60000, maxRequests: 5, skipSuccessfulRequests: false, skipFailedRequests: false },
         'test'

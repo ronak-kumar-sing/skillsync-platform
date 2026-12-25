@@ -14,24 +14,12 @@ const nextConfig: NextConfig = {
 
   // Performance optimizations
   experimental: {
-    optimizeCss: true,
     optimizePackageImports: ['@tanstack/react-query', 'framer-motion'],
   },
 
   // Compression
   compress: true,
 
-  // Bundle analyzer (only in development)
-  ...(process.env.ANALYZE === 'true' && {
-    webpack: (config: any) => {
-      config.plugins.push(
-        new (require('@next/bundle-analyzer')({
-          enabled: true,
-        }))()
-      );
-      return config;
-    },
-  }),
 
   // Headers for caching
   async headers() {
@@ -62,7 +50,7 @@ const nextConfig: NextConfig = {
         headers: [
           {
             key: 'Cache-Control',
-            value: 'public, max-age=300, s-maxage=300'
+            value: 'private, no-store'
           }
         ]
       }
@@ -77,6 +65,12 @@ const pwaConfig = withPWA({
   skipWaiting: true,
   disable: process.env.NODE_ENV === 'development',
   runtimeCaching: [
+    // API responses belong to one user. Never serve them from the service
+    // worker cache (it would outlive a logout). Keep these rules first.
+    {
+      urlPattern: /\/(api|socket\.io)\//i,
+      handler: 'NetworkOnly',
+    },
     {
       urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
       handler: 'CacheFirst',
@@ -152,19 +146,6 @@ const pwaConfig = withPWA({
           maxEntries: 32,
           maxAgeSeconds: 24 * 60 * 60 // 24 hours
         }
-      }
-    },
-    {
-      urlPattern: /^\/api\/.*$/i,
-      handler: 'NetworkFirst',
-      method: 'GET',
-      options: {
-        cacheName: 'apis',
-        expiration: {
-          maxEntries: 16,
-          maxAgeSeconds: 24 * 60 * 60 // 24 hours
-        },
-        networkTimeoutSeconds: 10 // fall back to cache if api does not response within 10 seconds
       }
     },
     {

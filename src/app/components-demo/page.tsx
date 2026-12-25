@@ -141,7 +141,7 @@ function ComponentsDemoContent() {
               <GlassGrid cols={3} gap="md" staggerChildren animated>
                 {Array.from({ length: 6 }).map((_, index) => (
                   <GlassGridItem key={index} span={index === 0 ? 2 : 1}>
-                    <GlassCard className="p-4 h-24 flex items-center justify-center">
+                    <GlassCard className="p-4 h-24" contentClassName="h-full flex items-center justify-center">
                       <span className="text-white font-medium">
                         Grid Item {index + 1}
                         {index === 0 && ' (Span 2)'}
@@ -540,7 +540,7 @@ function ComponentsDemoContent() {
                   </svg>
                 </div>
                 <h3 className="text-lg font-semibold text-white mb-2">Smart Matching</h3>
-                <p className="text-white/70 text-sm">AI-powered algorithm finds perfect learning partners</p>
+                <p className="text-white/70 text-sm">A scoring algorithm finds learning partners</p>
                 <div className="mt-3">
                   <GlassProgress value={85} variant="secondary" size="sm" />
                 </div>

@@ -118,7 +118,16 @@ export async function GET(request: NextRequest) {
     ]);
 
     // Combine and format activities
-    const activities = [];
+    const activities: Array<{
+      id: string;
+      type: string;
+      title: string;
+      description: string;
+      timestamp: Date;
+      userId: string;
+      username: string;
+      metadata: Record<string, unknown>;
+    }> = [];
 
     // Add session activities
     recentSessions.forEach(session => {

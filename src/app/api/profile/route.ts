@@ -3,6 +3,7 @@ import { ProfileService } from '@/services/profile.service';
 import { validateRequest, updateProfileSchema } from '@/lib/validation';
 import { verifyAuthToken } from '@/lib/middleware';
 import { UpdateProfileRequest } from '@/types';
+import { errorResponse } from '@/lib/api-errors';
 
 /**
  * GET /api/profile - Get user profile
@@ -71,16 +72,6 @@ export async function PUT(request: NextRequest) {
   } catch (error) {
     console.error('Profile update error:', error);
 
-    if (error instanceof Error) {
-      return NextResponse.json(
-        { error: error.message },
-        { status: 400 }
-      );
-    }
-
-    return NextResponse.json(
-      { error: 'Failed to update profile' },
-      { status: 500 }
-    );
+    return errorResponse(error, 'Failed to update profile');
   }
 }

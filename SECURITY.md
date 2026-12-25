@@ -352,8 +352,9 @@ SESSION_SECRET=your-session-secret-key
 ENCRYPTION_KEY=your-encryption-key-minimum-32-characters
 
 # Database
-DATABASE_URL=postgresql://username:password@localhost:5432/skillsync
-REDIS_URL=redis://localhost:6379
+DATABASE_URL="mongodb://localhost:27017/skillsync?replicaSet=rs0&directConnection=true"
+REDIS_HOST=localhost
+REDIS_PORT=6379
 
 # CORS
 ALLOWED_ORIGINS=https://yourdomain.com,https://www.yourdomain.com

@@ -24,7 +24,7 @@ export class CacheManager {
 
       if (!cached) return null;
 
-      return serialize ? JSON.parse(cached) : cached;
+      return serialize ? JSON.parse(cached) : (cached as unknown as T);
     } catch (error) {
       console.error('Cache get error:', error);
       return null;

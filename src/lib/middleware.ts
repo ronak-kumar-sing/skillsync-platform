@@ -265,7 +265,9 @@ export function sanitizeRequestBody(body: any): any {
   if (body && typeof body === 'object') {
     const sanitized: any = {};
     for (const [key, value] of Object.entries(body)) {
-      sanitized[key] = sanitizeRequestBody(value);
+      // Passwords are hashed, never rendered. Stripping characters from them
+      // silently weakens the password the user chose.
+      sanitized[key] = /password/i.test(key) ? value : sanitizeRequestBody(value);
     }
     return sanitized;
   }

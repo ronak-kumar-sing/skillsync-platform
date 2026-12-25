@@ -204,7 +204,7 @@ describe('Matching Algorithm', () => {
   describe('Skill Compatibility Calculation', () => {
     it('should calculate high compatibility for learning sessions with skill gap', () => {
       // Access private method through type assertion for testing
-      const calculateSkillCompatibility = (MatchingService as any).calculateSkillCompatibility;
+      const calculateSkillCompatibility = (MatchingService as any).calculateSkillCompatibility.bind(MatchingService);
 
       const score = calculateSkillCompatibility(
         mockRequesterProfile.skills,
@@ -217,11 +217,11 @@ describe('Matching Algorithm', () => {
     });
 
     it('should calculate lower compatibility for teaching with insufficient skill gap', () => {
-      const calculateSkillCompatibility = (MatchingService as any).calculateSkillCompatibility;
+      const calculateSkillCompatibility = (MatchingService as any).calculateSkillCompatibility.bind(MatchingService);
 
       const score = calculateSkillCompatibility(
-        mockCandidateProfile.skills, // Higher skill level user
-        mockRequesterProfile.skills, // Lower skill level user
+        mockRequesterProfile.skills, // The teacher (requester) is the less skilled one
+        mockCandidateProfile.skills,
         ['JavaScript'],
         'teaching'
       );
@@ -230,7 +230,7 @@ describe('Matching Algorithm', () => {
     });
 
     it('should handle collaboration sessions with similar skill levels', () => {
-      const calculateSkillCompatibility = (MatchingService as any).calculateSkillCompatibility;
+      const calculateSkillCompatibility = (MatchingService as any).calculateSkillCompatibility.bind(MatchingService);
 
       const similarSkills = [{
         ...mockRequesterProfile.skills[0],
@@ -253,7 +253,7 @@ describe('Matching Algorithm', () => {
     });
 
     it('should return low score for no skill overlap', () => {
-      const calculateSkillCompatibility = (MatchingService as any).calculateSkillCompatibility;
+      const calculateSkillCompatibility = (MatchingService as any).calculateSkillCompatibility.bind(MatchingService);
 
       const pythonSkills = [{
         id: 'skill-3',
@@ -282,7 +282,7 @@ describe('Matching Algorithm', () => {
     });
 
     it('should give higher weight to preferred skills', () => {
-      const calculateSkillCompatibility = (MatchingService as any).calculateSkillCompatibility;
+      const calculateSkillCompatibility = (MatchingService as any).calculateSkillCompatibility.bind(MatchingService);
 
       const multiSkillRequester = [
         ...mockRequesterProfile.skills,
@@ -344,7 +344,7 @@ describe('Matching Algorithm', () => {
 
   describe('Timezone Compatibility Calculation', () => {
     it('should calculate high compatibility for same timezone', () => {
-      const calculateTimezoneCompatibility = (MatchingService as any).calculateTimezoneCompatibility;
+      const calculateTimezoneCompatibility = (MatchingService as any).calculateTimezoneCompatibility.bind(MatchingService);
 
       const score = calculateTimezoneCompatibility(
         'America/New_York',
@@ -355,7 +355,7 @@ describe('Matching Algorithm', () => {
     });
 
     it('should calculate lower compatibility for different timezones', () => {
-      const calculateTimezoneCompatibility = (MatchingService as any).calculateTimezoneCompatibility;
+      const calculateTimezoneCompatibility = (MatchingService as any).calculateTimezoneCompatibility.bind(MatchingService);
 
       const score = calculateTimezoneCompatibility(
         'America/New_York',
@@ -367,7 +367,7 @@ describe('Matching Algorithm', () => {
     });
 
     it('should handle very different timezones', () => {
-      const calculateTimezoneCompatibility = (MatchingService as any).calculateTimezoneCompatibility;
+      const calculateTimezoneCompatibility = (MatchingService as any).calculateTimezoneCompatibility.bind(MatchingService);
 
       const score = calculateTimezoneCompatibility(
         'America/New_York',
@@ -378,7 +378,7 @@ describe('Matching Algorithm', () => {
     });
 
     it('should handle invalid timezones gracefully', () => {
-      const calculateTimezoneCompatibility = (MatchingService as any).calculateTimezoneCompatibility;
+      const calculateTimezoneCompatibility = (MatchingService as any).calculateTimezoneCompatibility.bind(MatchingService);
 
       const score = calculateTimezoneCompatibility(
         'Invalid/Timezone',
@@ -391,7 +391,7 @@ describe('Matching Algorithm', () => {
 
   describe('Availability Compatibility Calculation', () => {
     it('should calculate high compatibility for overlapping schedules', () => {
-      const calculateAvailabilityCompatibility = (MatchingService as any).calculateAvailabilityCompatibility;
+      const calculateAvailabilityCompatibility = (MatchingService as any).calculateAvailabilityCompatibility.bind(MatchingService);
 
       const overlappingSchedule: AvailabilitySchedule = {
         monday: [{ start: '10:00', end: '16:00' }], // Overlaps with 09:00-17:00
@@ -412,7 +412,7 @@ describe('Matching Algorithm', () => {
     });
 
     it('should calculate low compatibility for non-overlapping schedules', () => {
-      const calculateAvailabilityCompatibility = (MatchingService as any).calculateAvailabilityCompatibility;
+      const calculateAvailabilityCompatibility = (MatchingService as any).calculateAvailabilityCompatibility.bind(MatchingService);
 
       const nonOverlappingSchedule: AvailabilitySchedule = {
         monday: [{ start: '18:00', end: '22:00' }], // No overlap with 09:00-17:00
@@ -433,7 +433,7 @@ describe('Matching Algorithm', () => {
     });
 
     it('should handle missing schedule data', () => {
-      const calculateAvailabilityCompatibility = (MatchingService as any).calculateAvailabilityCompatibility;
+      const calculateAvailabilityCompatibility = (MatchingService as any).calculateAvailabilityCompatibility.bind(MatchingService);
 
       const score = calculateAvailabilityCompatibility(null, null);
       expect(score).toBe(0.5); // Default score
@@ -446,7 +446,7 @@ describe('Matching Algorithm', () => {
     });
 
     it('should handle complex schedules with multiple time slots', () => {
-      const calculateAvailabilityCompatibility = (MatchingService as any).calculateAvailabilityCompatibility;
+      const calculateAvailabilityCompatibility = (MatchingService as any).calculateAvailabilityCompatibility.bind(MatchingService);
 
       const complexSchedule: AvailabilitySchedule = {
         monday: [
@@ -472,7 +472,7 @@ describe('Matching Algorithm', () => {
 
   describe('Communication Compatibility Calculation', () => {
     it('should calculate high compatibility for same communication style', () => {
-      const calculateCommunicationCompatibility = (MatchingService as any).calculateCommunicationCompatibility;
+      const calculateCommunicationCompatibility = (MatchingService as any).calculateCommunicationCompatibility.bind(MatchingService);
 
       const score = calculateCommunicationCompatibility(
         mockRequesterProfile.preferences,
@@ -483,7 +483,7 @@ describe('Matching Algorithm', () => {
     });
 
     it('should calculate medium compatibility with balanced style', () => {
-      const calculateCommunicationCompatibility = (MatchingService as any).calculateCommunicationCompatibility;
+      const calculateCommunicationCompatibility = (MatchingService as any).calculateCommunicationCompatibility.bind(MatchingService);
 
       const balancedPreferences = {
         ...mockCandidateProfile.preferences!,
@@ -500,7 +500,7 @@ describe('Matching Algorithm', () => {
     });
 
     it('should calculate lower compatibility for different styles', () => {
-      const calculateCommunicationCompatibility = (MatchingService as any).calculateCommunicationCompatibility;
+      const calculateCommunicationCompatibility = (MatchingService as any).calculateCommunicationCompatibility.bind(MatchingService);
 
       const formalPreferences = {
         ...mockCandidateProfile.preferences!,
@@ -517,7 +517,7 @@ describe('Matching Algorithm', () => {
     });
 
     it('should consider language preferences', () => {
-      const calculateCommunicationCompatibility = (MatchingService as any).calculateCommunicationCompatibility;
+      const calculateCommunicationCompatibility = (MatchingService as any).calculateCommunicationCompatibility.bind(MatchingService);
 
       const differentLanguagePrefs = {
         ...mockCandidateProfile.preferences!,
@@ -533,7 +533,7 @@ describe('Matching Algorithm', () => {
     });
 
     it('should consider session duration preferences', () => {
-      const calculateCommunicationCompatibility = (MatchingService as any).calculateCommunicationCompatibility;
+      const calculateCommunicationCompatibility = (MatchingService as any).calculateCommunicationCompatibility.bind(MatchingService);
 
       const veryDifferentDuration = {
         ...mockCandidateProfile.preferences!,
@@ -551,7 +551,7 @@ describe('Matching Algorithm', () => {
 
   describe('Session History Compatibility Calculation', () => {
     it('should handle users with no previous sessions', async () => {
-      const calculateSessionHistoryCompatibility = (MatchingService as any).calculateSessionHistoryCompatibility;
+      const calculateSessionHistoryCompatibility = (MatchingService as any).calculateSessionHistoryCompatibility.bind(MatchingService);
 
       // Mock no previous sessions
       const prisma = await import('@/lib/prisma');
@@ -569,7 +569,7 @@ describe('Matching Algorithm', () => {
     });
 
     it('should use previous session ratings when available', async () => {
-      const calculateSessionHistoryCompatibility = (MatchingService as any).calculateSessionHistoryCompatibility;
+      const calculateSessionHistoryCompatibility = (MatchingService as any).calculateSessionHistoryCompatibility.bind(MatchingService);
 
       // Mock previous sessions with good ratings
       const prisma = await import('@/lib/prisma');
@@ -599,7 +599,7 @@ describe('Matching Algorithm', () => {
     });
 
     it('should penalize poor previous session ratings', async () => {
-      const calculateSessionHistoryCompatibility = (MatchingService as any).calculateSessionHistoryCompatibility;
+      const calculateSessionHistoryCompatibility = (MatchingService as any).calculateSessionHistoryCompatibility.bind(MatchingService);
 
       // Mock previous sessions with poor ratings
       const prisma = await import('@/lib/prisma');
@@ -623,7 +623,7 @@ describe('Matching Algorithm', () => {
     });
 
     it('should consider user experience levels', async () => {
-      const calculateSessionHistoryCompatibility = (MatchingService as any).calculateSessionHistoryCompatibility;
+      const calculateSessionHistoryCompatibility = (MatchingService as any).calculateSessionHistoryCompatibility.bind(MatchingService);
 
       const prisma = await import('@/lib/prisma');
       (prisma.default.session.findMany as any).mockResolvedValue([]);
@@ -648,7 +648,7 @@ describe('Matching Algorithm', () => {
 
   describe('Overall Compatibility Scoring', () => {
     it('should calculate weighted total compatibility score', async () => {
-      const calculateCompatibilityScore = (MatchingService as any).calculateCompatibilityScore;
+      const calculateCompatibilityScore = (MatchingService as any).calculateCompatibilityScore.bind(MatchingService);
 
       // Mock queue service
       const queueService = await import('@/services/queue-manager.service');
@@ -675,7 +675,7 @@ describe('Matching Algorithm', () => {
     });
 
     it('should ensure score breakdown components sum correctly', async () => {
-      const calculateCompatibilityScore = (MatchingService as any).calculateCompatibilityScore;
+      const calculateCompatibilityScore = (MatchingService as any).calculateCompatibilityScore.bind(MatchingService);
 
       const prisma = await import('@/lib/prisma');
       (prisma.default.session.findMany as any).mockResolvedValue([]);
@@ -700,7 +700,7 @@ describe('Matching Algorithm', () => {
 
   describe('Edge Cases and Error Handling', () => {
     it('should handle users with no skills', async () => {
-      const calculateCompatibilityScore = (MatchingService as any).calculateCompatibilityScore;
+      const calculateCompatibilityScore = (MatchingService as any).calculateCompatibilityScore.bind(MatchingService);
 
       const noSkillsProfile = {
         ...mockRequesterProfile,
@@ -720,7 +720,7 @@ describe('Matching Algorithm', () => {
     });
 
     it('should handle users with no preferences', async () => {
-      const calculateCompatibilityScore = (MatchingService as any).calculateCompatibilityScore;
+      const calculateCompatibilityScore = (MatchingService as any).calculateCompatibilityScore.bind(MatchingService);
 
       const noPreferencesProfile = {
         ...mockRequesterProfile,
@@ -741,7 +741,7 @@ describe('Matching Algorithm', () => {
     });
 
     it('should handle users with no stats', async () => {
-      const calculateCompatibilityScore = (MatchingService as any).calculateCompatibilityScore;
+      const calculateCompatibilityScore = (MatchingService as any).calculateCompatibilityScore.bind(MatchingService);
 
       const noStatsProfile = {
         ...mockRequesterProfile,
@@ -761,7 +761,7 @@ describe('Matching Algorithm', () => {
     });
 
     it('should handle database errors gracefully', async () => {
-      const calculateSessionHistoryCompatibility = (MatchingService as any).calculateSessionHistoryCompatibility;
+      const calculateSessionHistoryCompatibility = (MatchingService as any).calculateSessionHistoryCompatibility.bind(MatchingService);
 
       // Mock database error
       const prisma = await import('@/lib/prisma');
@@ -782,7 +782,7 @@ describe('Matching Algorithm', () => {
 
   describe('Time Slot Calculations', () => {
     it('should calculate time slot overlaps correctly', () => {
-      const getTimeSlotOverlapMinutes = (MatchingService as any).getTimeSlotOverlapMinutes;
+      const getTimeSlotOverlapMinutes = (MatchingService as any).getTimeSlotOverlapMinutes.bind(MatchingService);
 
       // Complete overlap
       const overlap1 = getTimeSlotOverlapMinutes(
@@ -814,7 +814,7 @@ describe('Matching Algorithm', () => {
     });
 
     it('should convert time strings to minutes correctly', () => {
-      const timeToMinutes = (MatchingService as any).timeToMinutes;
+      const timeToMinutes = (MatchingService as any).timeToMinutes.bind(MatchingService);
 
       expect(timeToMinutes('00:00')).toBe(0);
       expect(timeToMinutes('09:30')).toBe(570); // 9*60 + 30
@@ -823,7 +823,7 @@ describe('Matching Algorithm', () => {
     });
 
     it('should calculate total slot duration correctly', () => {
-      const getTotalSlotDuration = (MatchingService as any).getTotalSlotDuration;
+      const getTotalSlotDuration = (MatchingService as any).getTotalSlotDuration.bind(MatchingService);
 
       const slots = [
         { start: '09:00', end: '12:00' }, // 3 hours

@@ -31,24 +31,13 @@ export async function GET(request: NextRequest) {
     } catch (serviceError) {
       console.warn('Queue service unavailable, using fallback stats:', serviceError);
 
-      // Fallback statistics when Redis/services are unavailable
-      const currentHour = new Date().getHours();
-      const isPeakHour = currentHour >= 9 && currentHour <= 21;
-
+      // Report an empty queue rather than inventing activity
       queueStats = {
-        totalInQueue: Math.floor(Math.random() * (isPeakHour ? 30 : 10)) + (isPeakHour ? 5 : 1),
-        bySessionType: {
-          learning: Math.floor(Math.random() * 15) + 5,
-          teaching: Math.floor(Math.random() * 8) + 2,
-          collaboration: Math.floor(Math.random() * 5) + 1
-        },
-        byUrgency: {
-          low: Math.floor(Math.random() * 8) + 2,
-          medium: Math.floor(Math.random() * 12) + 4,
-          high: Math.floor(Math.random() * 6) + 1
-        },
-        averageWaitTime: Math.floor(Math.random() * (isPeakHour ? 5 : 15)) + (isPeakHour ? 2 : 5),
-        matchesPerHour: Math.floor(Math.random() * 20) + 10
+        totalInQueue: 0,
+        bySessionType: { learning: 0, teaching: 0, collaboration: 0 },
+        byUrgency: { low: 0, medium: 0, high: 0 },
+        averageWaitTime: 0,
+        matchesPerHour: 0,
       };
     }
 

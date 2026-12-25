@@ -204,8 +204,8 @@ export class QueueCleanupService {
     }
 
     // Penalize if average wait time is too high
-    if (stats.averageMatchTime > 300) { // 5 minutes
-      healthScore -= Math.min((stats.averageMatchTime - 300) * 0.1, 20);
+    if (stats.averageWaitTime > 300) { // 5 minutes
+      healthScore -= Math.min((stats.averageWaitTime - 300) * 0.1, 20);
     }
 
     // Bonus for active matching
@@ -241,8 +241,8 @@ export class QueueCleanupService {
       issues.push(`High queue size: ${stats.totalInQueue} users waiting`);
     }
 
-    if (stats.averageMatchTime > 180) {
-      issues.push(`Slow matching: ${Math.round(stats.averageMatchTime)}s average`);
+    if (stats.averageWaitTime > 180) {
+      issues.push(`Slow matching: ${Math.round(stats.averageWaitTime)}s average`);
     }
 
     if (stats.matchesPerHour < 5) {

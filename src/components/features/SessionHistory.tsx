@@ -215,11 +215,11 @@ export const SessionHistory: React.FC<SessionHistoryProps> = ({
             <GlassInput
               placeholder="Search sessions..."
               value={filters.search}
-              onChange={(value) => handleFilterChange('search', value)}
+              onChange={(e) => handleFilterChange('search', e.target.value)}
             />
             <GlassSelect
               value={filters.sessionType}
-              onChange={(value) => handleFilterChange('sessionType', value)}
+              onChange={(e) => handleFilterChange('sessionType', e.target.value)}
               options={[
                 { value: '', label: 'All session types' },
                 { value: 'learning', label: 'Learning' },
@@ -229,7 +229,7 @@ export const SessionHistory: React.FC<SessionHistoryProps> = ({
             />
             <GlassSelect
               value={filters.minRating}
-              onChange={(value) => handleFilterChange('minRating', value)}
+              onChange={(e) => handleFilterChange('minRating', e.target.value)}
               options={[
                 { value: '', label: 'All ratings' },
                 { value: '5', label: '5 stars only' },
@@ -243,18 +243,18 @@ export const SessionHistory: React.FC<SessionHistoryProps> = ({
               type="date"
               placeholder="From date"
               value={filters.dateFrom}
-              onChange={(value) => handleFilterChange('dateFrom', value)}
+              onChange={(e) => handleFilterChange('dateFrom', e.target.value)}
             />
             <GlassInput
               type="date"
               placeholder="To date"
               value={filters.dateTo}
-              onChange={(value) => handleFilterChange('dateTo', value)}
+              onChange={(e) => handleFilterChange('dateTo', e.target.value)}
             />
             <GlassInput
               placeholder="Topics (comma-separated)"
               value={filters.topics}
-              onChange={(value) => handleFilterChange('topics', value)}
+              onChange={(e) => handleFilterChange('topics', e.target.value)}
             />
           </div>
           <div className="flex justify-end mt-4">

@@ -1,7 +1,9 @@
 #!/bin/bash
 
 # Test script for dashboard APIs
-TOKEN="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiI2OGE2ZDVlZDg4OGM5Yzc5ODU0ZmE5OGUiLCJlbWFpbCI6InRlc3RAZXhhbXBsZS5jb20iLCJ1c2VybmFtZSI6InRlc3R1c2VyIiwiaWF0IjoxNzU1NzY0MjA1LCJleHAiOjE3NTU3NjUxMDUsImF1ZCI6InNraWxsc3luYy11c2VycyIsImlzcyI6InNraWxsc3luYy1wbGF0Zm9ybSJ9.upgb8RBTNFGEqx8xzcS02umVHLPlmcQXGfOXmeNmQCc"
+# Usage: TOKEN=<access token> ./test-dashboard-apis.sh
+# Get a token from POST /api/auth/login on your local server.
+TOKEN="${TOKEN:?Set TOKEN to an access token from POST /api/auth/login}"
 
 echo "Testing Dashboard APIs..."
 echo "========================"

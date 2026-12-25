@@ -7,7 +7,7 @@ import { SessionAnalyticsService } from '@/services/session-analytics.service';
  */
 export async function POST(
   request: NextRequest,
-  { params }: { params: { sessionId: string } }
+  { params }: { params: Promise<{ sessionId: string }> }
 ) {
   try {
     // Verify authentication
@@ -28,7 +28,7 @@ export async function POST(
     }
 
     const userId = decoded.userId;
-    const { sessionId } = params;
+    const { sessionId } = await params;
 
     // Parse request body
     const body = await request.json();
@@ -77,6 +77,9 @@ export async function POST(
       message: 'Feedback submitted successfully'
     });
   } catch (error) {
+    if (error instanceof Error && error.message === 'Session not found') {
+      return NextResponse.json({ error: 'Session not found' }, { status: 404 });
+    }
     console.error('Error submitting feedback:', error);
     return NextResponse.json(
       { error: 'Failed to submit feedback' },
@@ -90,7 +93,7 @@ export async function POST(
  */
 export async function GET(
   request: NextRequest,
-  { params }: { params: { sessionId: string } }
+  { params }: { params: Promise<{ sessionId: string }> }
 ) {
   try {
     // Verify authentication
@@ -111,7 +114,7 @@ export async function GET(
     }
 
     const userId = decoded.userId;
-    const { sessionId } = params;
+    const { sessionId } = await params;
 
     // Get session feedback
     const feedback = await SessionAnalyticsService.getSessionFeedback(sessionId, userId);

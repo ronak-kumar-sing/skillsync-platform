@@ -791,7 +791,7 @@ describe('End-to-End User Flows', () => {
 
       // Simulate token refresh flow
       const makeAuthenticatedRequest = async (url: string) => {
-        let token = mockLocalStorage.getItem('accessToken');
+        const token = mockLocalStorage.getItem('accessToken');
 
         let response = await fetch(url, {
           headers: { 'Authorization': `Bearer ${token}` },

@@ -145,7 +145,8 @@ const AppLayout = ({
               onToggle={() => setIsSidebarOpen(!isSidebarOpen)}
               className={cn(
                 'transition-all duration-300',
-                !isMobile && isSidebarOpen && 'lg:w-80'
+                // A closed sidebar must not keep its column on desktop
+                isSidebarOpen ? !isMobile && 'lg:w-80' : 'lg:hidden'
               )}
             />
           </ErrorBoundary>
@@ -156,7 +157,6 @@ const AppLayout = ({
           className={cn(
             'flex-1 transition-all duration-300',
             showNavigation && 'pt-20 lg:pt-24',
-            showSidebar && !isMobile && !isTablet && isSidebarOpen && 'lg:ml-80',
             'px-4 pb-4'
           )}
         >

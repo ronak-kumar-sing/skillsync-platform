@@ -2,9 +2,24 @@ import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import { JWTPayload, AuthUser } from '@/types';
 
-// Environment variables with defaults for development
-const JWT_SECRET = process.env.JWT_SECRET || 'your-super-secret-jwt-key-change-in-production';
-const JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || 'your-super-secret-refresh-key-change-in-production';
+/**
+ * Read a signing secret. Read at call time (not import time) so that
+ * `next build` works without secrets, while a production server refuses to
+ * sign or verify anything with a publicly known default.
+ */
+function getSecret(name: 'JWT_SECRET' | 'JWT_REFRESH_SECRET'): string {
+  const value = process.env[name];
+  if (value) return value;
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error(`${name} must be set in production`);
+  }
+  return `dev-only-${name}`;
+}
+
+// Password reset tokens use their own audience, so they are never accepted as
+// access tokens.
+const ACCESS_AUDIENCE = 'skillsync-users';
+const RESET_AUDIENCE = 'skillsync-password-reset';
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '15m';
 const JWT_REFRESH_EXPIRES_IN = process.env.JWT_REFRESH_EXPIRES_IN || '7d';
 
@@ -33,7 +48,7 @@ export function generateAccessToken(user: AuthUser): string {
     username: user.username,
   };
 
-  return jwt.sign(payload, JWT_SECRET, {
+  return jwt.sign(payload, getSecret('JWT_SECRET'), {
     expiresIn: JWT_EXPIRES_IN,
     issuer: 'skillsync-platform',
     audience: 'skillsync-users',
@@ -46,7 +61,7 @@ export function generateAccessToken(user: AuthUser): string {
 export function generateRefreshToken(userId: string): string {
   return jwt.sign(
     { userId },
-    JWT_REFRESH_SECRET,
+    getSecret('JWT_REFRESH_SECRET'),
     {
       expiresIn: JWT_REFRESH_EXPIRES_IN,
       issuer: 'skillsync-platform',
@@ -60,9 +75,9 @@ export function generateRefreshToken(userId: string): string {
  */
 export function verifyAccessToken(token: string): JWTPayload | null {
   try {
-    const decoded = jwt.verify(token, JWT_SECRET, {
+    const decoded = jwt.verify(token, getSecret('JWT_SECRET'), {
       issuer: 'skillsync-platform',
-      audience: 'skillsync-users',
+      audience: ACCESS_AUDIENCE,
     }) as JWTPayload;
 
     return decoded;
@@ -77,7 +92,7 @@ export function verifyAccessToken(token: string): JWTPayload | null {
  */
 export function verifyRefreshToken(token: string): { userId: string } | null {
   try {
-    const decoded = jwt.verify(token, JWT_REFRESH_SECRET, {
+    const decoded = jwt.verify(token, getSecret('JWT_REFRESH_SECRET'), {
       issuer: 'skillsync-platform',
       audience: 'skillsync-users',
     }) as { userId: string };
@@ -95,11 +110,11 @@ export function verifyRefreshToken(token: string): { userId: string } | null {
 export function generatePasswordResetToken(userId: string, email: string): string {
   return jwt.sign(
     { userId, email, type: 'password-reset' },
-    JWT_SECRET,
+    getSecret('JWT_SECRET'),
     {
       expiresIn: '1h', // Password reset tokens expire in 1 hour
       issuer: 'skillsync-platform',
-      audience: 'skillsync-users',
+      audience: RESET_AUDIENCE,
     }
   );
 }
@@ -109,9 +124,9 @@ export function generatePasswordResetToken(userId: string, email: string): strin
  */
 export function verifyPasswordResetToken(token: string): { userId: string; email: string } | null {
   try {
-    const decoded = jwt.verify(token, JWT_SECRET, {
+    const decoded = jwt.verify(token, getSecret('JWT_SECRET'), {
       issuer: 'skillsync-platform',
-      audience: 'skillsync-users',
+      audience: RESET_AUDIENCE,
     }) as { userId: string; email: string; type: string };
 
     if (decoded.type !== 'password-reset') {

@@ -5,15 +5,11 @@ declare global {
   var prisma: PrismaClient | undefined;
 }
 
-// Database connection configuration with pooling and optimization
+// The schema reads DATABASE_URL itself at connect time. Passing it here made
+// `next build` crash on a machine without a database.
 const createPrismaClient = () => {
   return new PrismaClient({
     log: process.env.NODE_ENV === 'development' ? ['query', 'error', 'warn'] : ['error'],
-    datasources: {
-      db: {
-        url: process.env.DATABASE_URL!,
-      },
-    },
   });
 };
 

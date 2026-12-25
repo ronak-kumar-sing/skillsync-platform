@@ -29,7 +29,7 @@ export function VideoCallComponent({
   onError,
   className
 }: VideoCallComponentProps) {
-  const { socket } = useSocket();
+  const { socket } = useSocket({ namespace: '/collaboration' });
   const { announceMessage } = useAccessibility();
   const { enableAnimations } = usePerformance();
 
@@ -68,7 +68,7 @@ export function VideoCallComponent({
 
   // Refs for video elements
   const containerRef = useRef<HTMLDivElement>(null);
-  const controlsTimeoutRef = useRef<NodeJS.Timeout>();
+  const controlsTimeoutRef = useRef<NodeJS.Timeout | undefined>(undefined);
 
   // Auto-hide controls after inactivity
   const resetControlsTimeout = useCallback(() => {
@@ -266,7 +266,7 @@ export function VideoCallComponent({
       </AnimatePresence>
 
       {/* Video Streams Container */}
-      <div className={cn('w-full h-full p-4', getLayoutClasses())}>
+      <div className={cn('w-full h-full p-4 pb-24', getLayoutClasses())}>
         {/* Local Video */}
         <ParticipantVideo
           stream={localStream}

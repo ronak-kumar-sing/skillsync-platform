@@ -237,8 +237,12 @@ export class AuthService {
     // Generate password reset token
     const resetToken = generatePasswordResetToken(user.id, user.email);
 
-    // TODO: Send password reset email with token (implement in future task)
-    console.log(`Password reset token for ${user.email}: ${resetToken}`);
+    // TODO: Send password reset email with token (implement in future task).
+    // Until then, print it for local development only. A reset token in a
+    // production log would let anyone who can read the log take the account.
+    if (process.env.NODE_ENV === 'development') {
+      console.log(`Password reset token for ${user.email}: ${resetToken}`);
+    }
 
     return { message: 'If an account with this email exists, a password reset link has been sent.' };
   }

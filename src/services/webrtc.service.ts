@@ -1,5 +1,19 @@
 import { Socket } from 'socket.io-client';
 
+/**
+ * The TURN entry, only when it is fully configured. A TURN server without a
+ * username and password makes RTCPeerConnection throw, so no call would start.
+ */
+export function turnServers(config: {
+  urls: Array<string | undefined>;
+  username?: string;
+  credential?: string;
+}): RTCIceServer[] {
+  const urls = config.urls.filter((url): url is string => Boolean(url));
+  if (!urls.length || !config.username || !config.credential) return [];
+  return [{ urls, username: config.username, credential: config.credential }];
+}
+
 // Enhanced WebRTC configuration with comprehensive STUN/TURN setup
 const RTC_CONFIGURATION: RTCConfiguration = {
   iceServers: [
@@ -14,24 +28,15 @@ const RTC_CONFIGURATION: RTCConfiguration = {
     { urls: 'stun:stun.cloudflare.com:3478' },
     { urls: 'stun:stun.nextcloud.com:443' },
 
-    // TURN servers for production (NAT traversal)
-    ...(process.env.NODE_ENV === 'production' ? [
-      {
-        urls: [
-          process.env.NEXT_PUBLIC_TURN_SERVER_URL || 'turn:turn.skillsync.com:3478',
-          process.env.NEXT_PUBLIC_TURNS_SERVER_URL || 'turns:turn.skillsync.com:5349'
-        ],
-        username: process.env.NEXT_PUBLIC_TURN_USERNAME || '',
-        credential: process.env.NEXT_PUBLIC_TURN_CREDENTIAL || '',
-      }
-    ] : [
-      // Development TURN server fallback
-      {
-        urls: 'turn:openrelay.metered.ca:80',
-        username: 'openrelayproject',
-        credential: 'openrelayproject',
-      }
-    ])
+    // TURN relays calls across strict networks. It needs your own server.
+    ...turnServers({
+      urls: [
+        process.env.NEXT_PUBLIC_TURN_SERVER_URL,
+        process.env.NEXT_PUBLIC_TURNS_SERVER_URL,
+      ],
+      username: process.env.NEXT_PUBLIC_TURN_USERNAME,
+      credential: process.env.NEXT_PUBLIC_TURN_CREDENTIAL,
+    }),
   ],
   iceCandidatePoolSize: 10,
   iceTransportPolicy: 'all', // Use both STUN and TURN
@@ -138,6 +143,9 @@ export class WebRTCService {
   private sessionId: string | null = null;
   private isInitiator = false;
   private events: Partial<WebRTCEvents> = {};
+
+  // ICE candidates that arrived before the remote description
+  private pendingCandidates: RTCIceCandidateInit[] = [];
 
   // Quality monitoring
   private qualityMonitorInterval: NodeJS.Timeout | null = null;
@@ -379,6 +387,7 @@ export class WebRTCService {
 
     try {
       await this.peerConnection.setRemoteDescription(offer);
+      await this.flushPendingCandidates();
 
       const answer = await this.peerConnection.createAnswer();
       await this.peerConnection.setLocalDescription(answer);
@@ -402,6 +411,7 @@ export class WebRTCService {
 
     try {
       await this.peerConnection.setRemoteDescription(answer);
+      await this.flushPendingCandidates();
       console.log('Answer received and processed');
     } catch (error) {
       this.handleError(new Error(`Failed to handle answer: ${error}`));
@@ -414,6 +424,12 @@ export class WebRTCService {
   private async handleIceCandidate(candidate: RTCIceCandidateInit): Promise<void> {
     if (!this.peerConnection) return;
 
+    // addIceCandidate rejects until the remote description is set
+    if (this.peerConnection.remoteDescription === null) {
+      this.pendingCandidates.push(candidate);
+      return;
+    }
+
     try {
       await this.peerConnection.addIceCandidate(candidate);
       console.log('ICE candidate added');
@@ -422,11 +438,27 @@ export class WebRTCService {
     }
   }
 
+  private async flushPendingCandidates(): Promise<void> {
+    const queued = this.pendingCandidates.splice(0);
+    for (const candidate of queued) {
+      await this.handleIceCandidate(candidate);
+    }
+  }
+
   /**
    * Setup socket listeners for WebRTC signaling
    */
   private setupSocketListeners(): void {
     if (!this.socket) return;
+
+    // Both participants are in the room. An offer sent before this moment was
+    // not delivered, so the initiator sends a fresh one with new candidates.
+    this.socket.on('session_ready', (data) => {
+      if (data.sessionId === this.sessionId && this.isInitiator) {
+        this.peerConnection?.restartIce?.();
+        this.createOffer();
+      }
+    });
 
     this.socket.on('webrtc_offer', (data) => {
       if (data.sessionId === this.sessionId) {
@@ -641,7 +673,7 @@ export class WebRTCService {
     let jitter = 0;
     let packetLoss = 0;
     let uploadBandwidth = 0;
-    let downloadBandwidth = 0;
+    const downloadBandwidth = 0;
     let videoResolution = '';
     let videoFrameRate = 0;
     let videoBitrate = 0;
@@ -868,6 +900,11 @@ export class WebRTCService {
    * Close connection and cleanup
    */
   close(): void {
+    ['session_ready', 'webrtc_offer', 'webrtc_answer', 'webrtc_ice_candidate'].forEach(
+      (event) => this.socket?.off?.(event)
+    );
+    this.pendingCandidates = [];
+
     // Stop quality monitoring
     this.stopQualityMonitoring();
 

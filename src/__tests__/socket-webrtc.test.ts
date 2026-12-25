@@ -64,13 +64,20 @@ global.navigator = {
   },
 } as any;
 
-// Mock auth hook
+// Mock auth hook with the shape the real one returns
 vi.mock('@/hooks/useAuth', () => ({
   useAuth: () => ({
     user: { id: 'test-user', email: 'test@example.com' },
-    token: 'test-token',
+    isAuthenticated: true,
   }),
 }));
+
+// useSocket reads the access token from storage. Forget earlier calls, so a test
+// that looks up a handler gets the one its own hook registered.
+beforeEach(() => {
+  vi.clearAllMocks();
+  window.localStorage.setItem('accessToken', 'test-token');
+});
 
 describe('Socket.io Integration', () => {
   beforeEach(() => {
@@ -178,10 +185,17 @@ describe('WebRTC Integration', () => {
 
       await service.initializeAsReceiver();
 
-      // Simulate incoming offer by calling the private method directly
-      // Since the socket listener setup is internal, we'll test the functionality differently
-      expect(mockPeerConnection.setLocalDescription).toHaveBeenCalled();
-      expect(mockPeerConnection.createAnswer).not.toHaveBeenCalled(); // Only called when offer received
+      // A receiver waits for the offer before answering
+      expect(mockPeerConnection.createAnswer).not.toHaveBeenCalled();
+
+      const offerHandler = mockSocket.on.mock.calls.find(call => call[0] === 'webrtc_offer')?.[1];
+      offerHandler?.({ sessionId: 'test-session', offer: { type: 'offer', sdp: 'their-sdp' } });
+
+      await vi.waitFor(() => expect(mockSocket.emit).toHaveBeenCalledWith(
+        'webrtc_answer',
+        expect.objectContaining({ sessionId: 'test-session' }),
+      ));
+      expect(mockPeerConnection.createAnswer).toHaveBeenCalled();
     });
 
     it('should toggle video track', async () => {

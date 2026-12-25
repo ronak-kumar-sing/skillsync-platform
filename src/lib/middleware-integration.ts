@@ -190,7 +190,7 @@ export function createOptimizedHandler<T = any>(
 /**
  * Lazy loading utility for components
  */
-export function createLazyComponent<P = {}>(
+export function createLazyComponent<P = object>(
   importFn: () => Promise<{ default: React.ComponentType<P> }>
 ) {
   // Note: This function should be used in TSX files

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { QueueCleanupService } from '@/services/queue-cleanup.service';
-import { verifyToken } from '@/lib/auth';
+import { verifyAccessToken } from '@/lib/auth';
 
 /**
  * POST /api/matching/queue/cleanup - Force queue cleanup (admin only)
@@ -16,7 +16,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const decoded = verifyToken(token);
+    const decoded = verifyAccessToken(token);
     if (!decoded) {
       return NextResponse.json(
         { error: 'Invalid token' },
@@ -48,6 +48,11 @@ export async function POST(request: NextRequest) {
  */
 export async function GET(request: NextRequest) {
   try {
+    const token = request.headers.get('authorization')?.replace('Bearer ', '');
+    if (!token || !verifyAccessToken(token)) {
+      return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+    }
+
     const healthStatus = await QueueCleanupService.getHealthStatus();
 
     return NextResponse.json({

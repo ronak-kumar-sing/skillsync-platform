@@ -218,7 +218,7 @@ export function Leaderboard({
           <div className="flex items-center space-x-3">
             <GlassSelect
               value={filters.category}
-              onChange={(value) => setFilters(prev => ({ ...prev, category: value as any }))}
+              onChange={(e) => setFilters(prev => ({ ...prev, category: e.target.value as any }))}
               options={[
                 { value: 'overall', label: 'Overall' },
                 { value: 'weekly', label: 'Weekly' },
@@ -231,7 +231,7 @@ export function Leaderboard({
             {filters.category !== 'overall' && (
               <GlassSelect
                 value={filters.timeframe || 'all_time'}
-                onChange={(value) => setFilters(prev => ({ ...prev, timeframe: value as any }))}
+                onChange={(e) => setFilters(prev => ({ ...prev, timeframe: e.target.value as any }))}
                 options={[
                   { value: 'week', label: 'This Week' },
                   { value: 'month', label: 'This Month' },
@@ -244,7 +244,7 @@ export function Leaderboard({
             {filters.category === 'skill_specific' && (
               <GlassSelect
                 value={filters.skillId || ''}
-                onChange={(value) => setFilters(prev => ({ ...prev, skillId: value || undefined }))}
+                onChange={(e) => setFilters(prev => ({ ...prev, skillId: e.target.value || undefined }))}
                 options={[
                   { value: '', label: 'All Skills' },
                   ...skills.map(skill => ({ value: skill.id, label: skill.name }))

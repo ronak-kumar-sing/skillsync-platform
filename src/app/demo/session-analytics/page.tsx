@@ -101,7 +101,7 @@ export default function SessionAnalyticsDemo() {
                   <div className="space-y-2">
                     <h3 className="text-lg font-semibold text-white">🎯 Personalized Insights</h3>
                     <ul className="text-sm text-gray-300 space-y-1">
-                      <li>• AI-generated learning recommendations</li>
+                      <li>• Learning recommendations from your history</li>
                       <li>• Pattern recognition and optimization</li>
                       <li>• Achievement progress tracking</li>
                       <li>• Custom improvement suggestions</li>
@@ -111,7 +111,7 @@ export default function SessionAnalyticsDemo() {
                 <div className="bg-yellow-500/10 border border-yellow-500/20 rounded-lg p-4">
                   <p className="text-yellow-300 text-sm">
                     <strong>Demo Note:</strong> The analytics component below will show placeholder data
-                    since we're not connected to a real database. In production, this would display
+                    since we&apos;re not connected to a real database. In production, this would display
                     real user analytics with interactive charts and live data.
                   </p>
                 </div>
@@ -148,8 +148,8 @@ export default function SessionAnalyticsDemo() {
                 </div>
                 <div className="bg-blue-500/10 border border-blue-500/20 rounded-lg p-4">
                   <p className="text-blue-300 text-sm">
-                    <strong>Demo Note:</strong> The history component will show "No sessions found"
-                    since we're in demo mode. In production, users would see their complete session
+                    <strong>Demo Note:</strong> The history component will show &quot;No sessions found&quot;
+                    since we&apos;re in demo mode. In production, users would see their complete session
                     history with powerful search and filtering capabilities.
                   </p>
                 </div>

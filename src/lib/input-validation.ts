@@ -401,13 +401,14 @@ export class SecureRequestValidator {
  */
 export class SQLInjectionPrevention {
   private static readonly dangerousPatterns = [
-    /(\b(SELECT|INSERT|UPDATE|DELETE|DROP|CREATE|ALTER|EXEC|EXECUTE)\b)/gi,
-    /(UNION\s+SELECT)/gi,
-    /(\bOR\s+1\s*=\s*1\b)/gi,
-    /(\bAND\s+1\s*=\s*1\b)/gi,
-    /(--|\#|\/\*|\*\/)/g,
-    /(\bxp_cmdshell\b)/gi,
-    /(\bsp_executesql\b)/gi,
+    /(\b(SELECT|INSERT|UPDATE|DELETE|DROP|CREATE|ALTER|EXEC|EXECUTE)\b)/i,
+    /(UNION\s+SELECT)/i,
+    /(\bOR\s+1\s*=\s*1\b)/i,
+    /\bOR\s+'[^']*'\s*=\s*'/i, // quoted tautology, such as OR '1'='1
+    /(\bAND\s+1\s*=\s*1\b)/i,
+    /(--|\#|\/\*|\*\/)/,
+    /(\bxp_cmdshell\b)/i,
+    /(\bsp_executesql\b)/i,
   ];
 
   /**
@@ -422,6 +423,8 @@ export class SQLInjectionPrevention {
    */
   static sanitizeForSQL(input: string): string {
     return input
+      // Drop statement keywords that were appended after a quote or separator
+      .replace(/(['";]\s*)(DROP|DELETE|TRUNCATE|ALTER|EXEC)\b/gi, '$1')
       .replace(/[';\\]/g, '') // Remove dangerous characters
       .replace(/--/g, '') // Remove SQL comments
       .replace(/\/\*/g, '') // Remove block comment start
@@ -439,8 +442,13 @@ export class NoSQLInjectionPrevention {
    * Sanitize MongoDB query objects
    */
   static sanitizeMongoQuery(query: any): any {
-    if (typeof query !== 'object' || query === null) {
+    if (typeof query !== 'object' || query === null || query instanceof Date) {
       return query;
+    }
+
+    // Keep arrays as arrays: $in, $or and $and depend on it
+    if (Array.isArray(query)) {
+      return query.map(item => this.sanitizeMongoQuery(item));
     }
 
     const sanitized: any = {};
@@ -478,9 +486,9 @@ export class NoSQLInjectionPrevention {
  */
 export class CommandInjectionPrevention {
   private static readonly dangerousPatterns = [
-    /[;&|`$(){}[\]]/g,
-    /(\b(rm|del|format|shutdown|reboot|halt)\b)/gi,
-    /(>|<|>>)/g,
+    /[;&|`$(){}[\]]/,
+    /(\b(rm|del|format|shutdown|reboot|halt)\b)/i,
+    /(>|<|>>)/,
   ];
 
   /**
@@ -495,6 +503,8 @@ export class CommandInjectionPrevention {
    */
   static sanitizeForCommand(input: string): string {
     return input
+      // Drop destructive commands chained after a shell operator
+      .replace(/([;&|`]\s*)(rm|del|format|shutdown|reboot|halt)\b/gi, '$1')
       .replace(/[;&|`$(){}[\]<>]/g, '') // Remove shell metacharacters
       .replace(/\s+/g, ' ') // Normalize whitespace
       .trim();

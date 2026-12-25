@@ -9,6 +9,12 @@ interface GlassCardProps extends HTMLAttributes<HTMLDivElement> {
   variant?: 'light' | 'medium' | 'dark' | 'gradient';
   blur?: 'sm' | 'md' | 'lg' | 'xl';
   interactive?: boolean;
+  hover?: boolean;
+  glow?: boolean;
+  shadow?: boolean;
+  border?: boolean;
+  /** Classes for the inner wrapper around children (use this for flex or grid layouts). */
+  contentClassName?: string;
   children: React.ReactNode;
 }
 
@@ -16,7 +22,12 @@ export const GlassCard = forwardRef<HTMLDivElement, GlassCardProps>(({
   variant = 'medium',
   blur = 'md',
   interactive = false,
+  hover = false,
+  glow = false,
+  shadow = true,
+  border = true,
   className,
+  contentClassName,
   children,
   ...props
 }, ref) => {
@@ -44,7 +55,8 @@ export const GlassCard = forwardRef<HTMLDivElement, GlassCardProps>(({
     tap: { scale: 0.98 }
   };
 
-  const Component = enableAnimations && interactive ? motion.div : 'div';
+  // ElementType: motion and DOM handler types (onDrag etc.) do not unify.
+  const Component: React.ElementType = enableAnimations && interactive ? motion.div : 'div';
   const motionProps = enableAnimations && interactive ? {
     variants: cardVariants,
     initial: 'initial',
@@ -57,8 +69,11 @@ export const GlassCard = forwardRef<HTMLDivElement, GlassCardProps>(({
       ref={ref}
       className={cn(
         // Base styles
-        'relative overflow-hidden rounded-2xl border',
-        'shadow-lg shadow-black/10',
+        'relative overflow-hidden rounded-2xl',
+        border && 'border',
+        shadow && 'shadow-lg shadow-black/10',
+        hover && 'transition-shadow hover:shadow-xl hover:shadow-black/20',
+        glow && 'shadow-xl shadow-primary-500/20',
 
         // Variant and blur
         variantStyles[variant],
@@ -80,7 +95,7 @@ export const GlassCard = forwardRef<HTMLDivElement, GlassCardProps>(({
       <div className="absolute inset-0 bg-gradient-to-br from-white/5 to-transparent pointer-events-none" />
 
       {/* Content */}
-      <div className="relative z-10">
+      <div className={cn('relative z-10', contentClassName)}>
         {children}
       </div>
     </Component>

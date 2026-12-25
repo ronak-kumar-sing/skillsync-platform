@@ -61,11 +61,20 @@ describe('QueueManagerService', () => {
   });
 
   describe('addToQueue', () => {
+    // addToQueue reads back what it stored, so the mock has to remember it
+    const stored = new Map<string, string>();
+    const rememberSetex = () => vi.fn((key: string, _ttl: number, value: string) => { stored.set(key, value); });
+
+    beforeEach(() => {
+      stored.clear();
+      (redis.get as any).mockImplementation(async (key: string) => stored.get(key) ?? null);
+    });
+
     it('should add user to queue with correct priority', async () => {
       const mockPipeline = {
         zadd: vi.fn(),
         lpush: vi.fn(),
-        setex: vi.fn(),
+        setex: rememberSetex(),
         sadd: vi.fn(),
         expire: vi.fn(),
         exec: vi.fn(() => Promise.resolve([])),
@@ -91,7 +100,7 @@ describe('QueueManagerService', () => {
       const mockPipeline = {
         zadd: vi.fn(),
         lpush: vi.fn(),
-        setex: vi.fn(),
+        setex: rememberSetex(),
         sadd: vi.fn(),
         expire: vi.fn(),
         exec: vi.fn(() => Promise.resolve([])),
@@ -113,7 +122,7 @@ describe('QueueManagerService', () => {
       const mockPipeline = {
         zadd: vi.fn(),
         lpush: vi.fn(),
-        setex: vi.fn(),
+        setex: rememberSetex(),
         sadd: vi.fn(),
         expire: vi.fn(),
         exec: vi.fn(() => Promise.resolve([])),
@@ -228,7 +237,7 @@ describe('QueueManagerService', () => {
       expect(stats.byUrgency.high).toBe(2);
       expect(stats.byUrgency.medium).toBe(8);
       expect(stats.byUrgency.low).toBe(5);
-      expect(stats.averageMatchTime).toBe(120);
+      expect(stats.averageWaitTime).toBe(120);
       expect(stats.matchesPerHour).toBe(25);
     });
   });
@@ -323,7 +332,7 @@ describe('QueueManagerService', () => {
           preferredSkills: ['javascript'],
           maxDuration: 60,
         }),
-        '550', // Current score
+        '540', // Score when the user joined
       ];
 
       (redis.zrange as any).mockResolvedValue(queueData);
@@ -397,7 +406,7 @@ describe('QueueCleanupService', () => {
       // Mock QueueManagerService.getQueueStats
       const mockStats = {
         totalInQueue: 25,
-        averageMatchTime: 150,
+        averageWaitTime: 150,
         matchesPerHour: 15,
         bySessionType: {},
         byUrgency: {},
@@ -417,7 +426,7 @@ describe('QueueCleanupService', () => {
 
       const mockStats = {
         totalInQueue: 150, // High queue size
-        averageMatchTime: 300, // Slow matching
+        averageWaitTime: 300, // Slow matching
         matchesPerHour: 2, // Low matching rate
         bySessionType: {},
         byUrgency: {},
@@ -446,7 +455,7 @@ describe('QueueCleanupService', () => {
 
       expect(result.expiredEntries).toBe(5);
       expect(result.orphanedKeys).toBe(0);
-      expect(result.duration).toBeGreaterThan(0);
+      expect(result.duration).toBeGreaterThanOrEqual(0); // mocks can finish within 1 ms
     });
   });
 });

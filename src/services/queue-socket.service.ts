@@ -1,6 +1,6 @@
 import { Server as SocketIOServer } from 'socket.io';
 import { QueueManagerService } from './queue-manager.service';
-import { verifyToken } from '@/lib/auth';
+import { verifyAccessToken } from '@/lib/auth';
 
 /**
  * Socket.io service for real-time queue updates and notifications
@@ -26,7 +26,7 @@ export class QueueSocketService {
       socket.on('authenticate', async (data) => {
         try {
           const { token } = data;
-          const decoded = verifyToken(token);
+          const decoded = verifyAccessToken(token);
 
           if (!decoded) {
             socket.emit('auth_error', { message: 'Invalid token' });

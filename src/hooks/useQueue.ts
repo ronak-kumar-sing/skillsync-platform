@@ -52,7 +52,8 @@ interface UseQueueReturn {
 }
 
 export function useQueue(): UseQueueReturn {
-  const { user, token } = useAuth();
+  const { user } = useAuth();
+  const token = typeof window === 'undefined' ? null : localStorage.getItem('accessToken');
   const [isInQueue, setIsInQueue] = useState(false);
   const [queueStatus, setQueueStatus] = useState<QueueStatus | null>(null);
   const [queueStats, setQueueStats] = useState<QueueStats | null>(null);

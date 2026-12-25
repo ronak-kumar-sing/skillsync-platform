@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { AuthService } from '@/services/auth.service';
 import { refreshTokenSchema, validateRequest } from '@/lib/validation';
 import { rateLimitMiddleware, getClientIP, sanitizeRequestBody, securityHeadersMiddleware } from '@/lib/middleware';
+import { errorResponse } from '@/lib/api-errors';
 
 export async function POST(request: NextRequest) {
   try {
@@ -72,12 +73,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error('Token refresh error:', error);
 
-    const errorMessage = error instanceof Error ? error.message : 'Token refresh failed';
-
-    return NextResponse.json(
-      { error: errorMessage },
-      { status: 401 }
-    );
+    return errorResponse(error, 'Token refresh failed', 401);
   }
 }
 
