@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { AuthService } from '@/services/auth.service';
 import { registerSchema, validateRequest } from '@/lib/validation';
 import { rateLimitMiddleware, getClientIP, sanitizeRequestBody, securityHeadersMiddleware } from '@/lib/middleware';
+import { errorResponse } from '@/lib/api-errors';
 
 export async function POST(request: NextRequest) {
   try {
@@ -60,15 +61,9 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error('Registration error:', error);
 
-    const errorMessage = error instanceof Error ? error.message : 'Registration failed';
+    const taken = error instanceof Error && /already (exists|taken)/.test(error.message);
 
-    // Return appropriate status code based on error type
-    const statusCode = errorMessage.includes('already exists') || errorMessage.includes('already taken') ? 409 : 400;
-
-    return NextResponse.json(
-      { error: errorMessage },
-      { status: statusCode }
-    );
+    return errorResponse(error, 'Registration failed', taken ? 409 : 400);
   }
 }
 

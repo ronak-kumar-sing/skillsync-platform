@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { GlassCard } from '@/components/ui/GlassCard';
 import { GlassButton } from '@/components/ui/GlassButton';
@@ -18,10 +18,16 @@ interface MatchingRequest {
 
 interface QueueStats {
   totalInQueue: number;
-  averageWaitTime: number;
-  successRate: number;
-  peakHours: Array<{ hour: number; count: number }>;
+  averageWaitTime: number; // seconds
+  matchesPerHour: number;
 }
+
+const POLL_MS = 3000;
+
+const authHeaders = () => ({
+  'Content-Type': 'application/json',
+  Authorization: `Bearer ${localStorage.getItem('accessToken')}`,
+});
 
 const MatchPage: React.FC = () => {
   const { user, isLoading: authLoading } = useAuth();
@@ -34,7 +40,7 @@ const MatchPage: React.FC = () => {
     maxDuration: 60,
     urgency: 'medium'
   });
-  const [loading, setLoading] = useState(false);
+  const searching = useRef(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -44,9 +50,17 @@ const MatchPage: React.FC = () => {
     }
   }, [user]);
 
+  // Stop polling if the user navigates away
+  useEffect(
+    () => () => {
+      searching.current = false;
+    },
+    []
+  );
+
   const fetchQueueStats = async () => {
     try {
-      const response = await fetch('/api/queue/stats');
+      const response = await fetch('/api/matching/queue/stats', { headers: authHeaders() });
       if (response.ok) {
         const data = await response.json();
         setQueueStats(data.stats);
@@ -59,52 +73,41 @@ const MatchPage: React.FC = () => {
   const handleFindMatch = async () => {
     if (!user) return;
 
-    try {
-      setLoading(true);
-      setError(null);
+    setError(null);
+    setIsInQueue(true);
+    searching.current = true;
 
-      // Add to queue
-      const response = await fetch('/api/queue/add', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(matchingRequest)
-      });
-
-      if (!response.ok) {
-        throw new Error('Failed to join matching queue');
-      }
-
-      setIsInQueue(true);
-
-      // Try to find a match
-      const matchResponse = await fetch('/api/match/find', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(matchingRequest)
-      });
-
-      if (matchResponse.ok) {
-        const matchData = await matchResponse.json();
-        if (matchData.match) {
-          // Redirect to session
-          window.location.href = `/call/${matchData.sessionId}`;
+    while (searching.current) {
+      try {
+        const response = await fetch('/api/match/find', {
+          method: 'POST',
+          headers: authHeaders(),
+          body: JSON.stringify(matchingRequest),
+        });
+        const data = await response.json();
+        if (!response.ok) {
+          throw new Error(data.error || 'Failed to find a match');
         }
+        if (data.match && searching.current) {
+          window.location.href = `/call/${data.match.sessionId}`;
+          return;
+        }
+        void fetchQueueStats();
+      } catch (error) {
+        searching.current = false;
+        setIsInQueue(false);
+        setError(error instanceof Error ? error.message : 'An error occurred');
+        return;
       }
-    } catch (error) {
-      setError(error instanceof Error ? error.message : 'An error occurred');
-    } finally {
-      setLoading(false);
+      await new Promise((resolve) => setTimeout(resolve, POLL_MS));
     }
   };
 
   const handleLeaveQueue = async () => {
+    searching.current = false;
+    setIsInQueue(false);
     try {
-      await fetch('/api/queue/remove', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: user?.id })
-      });
-      setIsInQueue(false);
+      await fetch('/api/matching/queue', { method: 'DELETE', headers: authHeaders() });
     } catch (error) {
       console.error('Error leaving queue:', error);
     }
@@ -137,7 +140,7 @@ const MatchPage: React.FC = () => {
   if (!user) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-gray-900 via-blue-900 to-purple-900 flex items-center justify-center p-6">
-        <GlassCard className="text-center">
+        <GlassCard className="text-center p-6">
           <h2 className="text-xl font-bold text-white mb-4">Authentication Required</h2>
           <p className="text-gray-300 mb-6">Please log in to access the matching system.</p>
           <Link href="/auth">
@@ -153,39 +156,37 @@ const MatchPage: React.FC = () => {
       <div className="max-w-4xl mx-auto space-y-6">
         {/* Header */}
         <div className="text-center">
-          <h1 className="text-3xl font-bold text-white mb-2">AI-Powered Matching</h1>
+          <h1 className="text-3xl font-bold text-white mb-2">Skill-Based Matching</h1>
           <p className="text-gray-300">Find your perfect learning partner with our intelligent matching system</p>
         </div>
 
         {/* Queue Statistics */}
         {queueStats && (
-          <GlassCard>
+          <GlassCard className="p-6">
             <h3 className="text-lg font-semibold text-white mb-4">Queue Statistics</h3>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div className="grid grid-cols-3 gap-4">
               <div className="text-center">
                 <div className="text-2xl font-bold text-blue-400">{queueStats.totalInQueue}</div>
                 <div className="text-sm text-gray-300">Users in Queue</div>
               </div>
               <div className="text-center">
-                <div className="text-2xl font-bold text-green-400">{queueStats.averageWaitTime}min</div>
+                <div className="text-2xl font-bold text-green-400">
+                  {queueStats.averageWaitTime > 0 ? `${Math.round(queueStats.averageWaitTime)}s` : 'n/a'}
+                </div>
                 <div className="text-sm text-gray-300">Avg Wait Time</div>
               </div>
               <div className="text-center">
-                <div className="text-2xl font-bold text-purple-400">{(queueStats.successRate * 100).toFixed(1)}%</div>
-                <div className="text-sm text-gray-300">Success Rate</div>
-              </div>
-              <div className="text-center">
-                <div className="text-2xl font-bold text-orange-400">
-                  {queueStats.peakHours[0]?.hour || 'N/A'}
+                <div className="text-2xl font-bold text-purple-400">
+                  {Math.round(queueStats.matchesPerHour)}
                 </div>
-                <div className="text-sm text-gray-300">Peak Hour</div>
+                <div className="text-sm text-gray-300">Matches per Hour</div>
               </div>
             </div>
           </GlassCard>
         )}
 
         {/* Matching Form */}
-        <GlassCard>
+        <GlassCard className="p-6">
           <h3 className="text-lg font-semibold text-white mb-6">Matching Preferences</h3>
 
           <div className="space-y-6">
@@ -277,6 +278,14 @@ const MatchPage: React.FC = () => {
             </div>
           </div>
 
+          <p className="mt-4 text-sm text-gray-400">
+            Partners are matched on skills you both list on your{' '}
+            <Link href="/profile" className="underline">
+              profile
+            </Link>
+            , so add at least one first.
+          </p>
+
           {error && (
             <div className="mt-4 p-3 bg-red-500/20 border border-red-500/30 rounded-lg text-red-300">
               {error}
@@ -287,10 +296,10 @@ const MatchPage: React.FC = () => {
             {!isInQueue ? (
               <GlassButton
                 onClick={handleFindMatch}
-                disabled={loading || matchingRequest.preferredSkills.length === 0}
+                disabled={matchingRequest.preferredSkills.length === 0}
                 className="px-8 py-3"
               >
-                {loading ? 'Finding Match...' : 'Find Learning Partner'}
+                Find Learning Partner
               </GlassButton>
             ) : (
               <div className="text-center space-y-4">
@@ -311,8 +320,8 @@ const MatchPage: React.FC = () => {
         </GlassCard>
 
         {/* How It Works */}
-        <GlassCard>
-          <h3 className="text-lg font-semibold text-white mb-4">How AI Matching Works</h3>
+        <GlassCard className="p-6">
+          <h3 className="text-lg font-semibold text-white mb-4">How Matching Works</h3>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="text-center">
               <div className="w-12 h-12 bg-blue-500/20 rounded-full flex items-center justify-center mx-auto mb-2">
@@ -321,7 +330,7 @@ const MatchPage: React.FC = () => {
                 </svg>
               </div>
               <h4 className="font-medium text-white mb-1">Skill Analysis</h4>
-              <p className="text-sm text-gray-300">AI analyzes your skills and learning goals</p>
+              <p className="text-sm text-gray-300">Scores your skills and learning goals</p>
             </div>
 
             <div className="text-center">
@@ -357,7 +366,7 @@ const MatchPage: React.FC = () => {
         </GlassCard>
 
         {/* Tips */}
-        <GlassCard>
+        <GlassCard className="p-6">
           <h3 className="text-lg font-semibold text-white mb-4">Matching Tips</h3>
           <div className="space-y-3">
             <div className="flex items-start gap-3">
@@ -392,7 +401,7 @@ const MatchPage: React.FC = () => {
               </div>
               <div>
                 <h4 className="font-medium text-white">Complete your profile</h4>
-                <p className="text-sm text-gray-300">A complete profile helps the AI find better matches</p>
+                <p className="text-sm text-gray-300">A complete profile gives the matcher more to work with</p>
               </div>
             </div>
           </div>

@@ -35,7 +35,8 @@ export default function LearningGoalsManager({ learningGoals, onGoalsChange }: L
     setFormData({
       title: goal.title,
       description: goal.description || '',
-      targetDate: goal.targetDate ? goal.targetDate.toISOString().split('T')[0] : '',
+      // The API sends dates as strings, so parse before formatting
+      targetDate: goal.targetDate ? new Date(goal.targetDate).toISOString().split('T')[0] : '',
       priority: goal.priority,
     });
     setEditingGoal(goal);
@@ -221,6 +222,8 @@ export default function LearningGoalsManager({ learningGoals, onGoalsChange }: L
                   <div className="flex items-center gap-2 mb-2">
                     <button
                       onClick={() => toggleGoalStatus(goal)}
+                      aria-label={`Mark ${goal.title} as completed`}
+                      aria-pressed={goal.status === 'completed'}
                       className={`w-5 h-5 rounded border-2 flex items-center justify-center transition-colors ${goal.status === 'completed'
                           ? 'bg-green-500 border-green-500'
                           : 'border-white/40 hover:border-white/60'
@@ -260,6 +263,7 @@ export default function LearningGoalsManager({ learningGoals, onGoalsChange }: L
                 <div className="flex items-center gap-2 ml-4">
                   <button
                     onClick={() => openEditGoal(goal)}
+                    aria-label={`Edit ${goal.title}`}
                     className="p-2 text-blue-400 hover:text-blue-300 hover:bg-blue-500/10 rounded-lg transition-colors"
                     disabled={loading}
                   >
@@ -269,6 +273,7 @@ export default function LearningGoalsManager({ learningGoals, onGoalsChange }: L
                   </button>
                   <button
                     onClick={() => deleteGoal(goal.id)}
+                    aria-label={`Delete ${goal.title}`}
                     className="p-2 text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded-lg transition-colors"
                     disabled={loading}
                   >
@@ -293,10 +298,11 @@ export default function LearningGoalsManager({ learningGoals, onGoalsChange }: L
 
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-white/70 mb-2">
+                <label htmlFor="goal-title" className="block text-sm font-medium text-white/70 mb-2">
                   Title *
                 </label>
                 <input
+                  id="goal-title"
                   type="text"
                   value={formData.title}
                   onChange={(e) => setFormData({ ...formData, title: e.target.value })}
@@ -306,10 +312,11 @@ export default function LearningGoalsManager({ learningGoals, onGoalsChange }: L
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-white/70 mb-2">
+                <label htmlFor="goal-description" className="block text-sm font-medium text-white/70 mb-2">
                   Description
                 </label>
                 <textarea
+                  id="goal-description"
                   value={formData.description}
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                   className="w-full px-3 py-2 bg-white/10 border border-white/20 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
@@ -319,10 +326,11 @@ export default function LearningGoalsManager({ learningGoals, onGoalsChange }: L
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-white/70 mb-2">
+                <label htmlFor="goal-target-date" className="block text-sm font-medium text-white/70 mb-2">
                   Target Date
                 </label>
                 <input
+                  id="goal-target-date"
                   type="date"
                   value={formData.targetDate}
                   onChange={(e) => setFormData({ ...formData, targetDate: e.target.value })}
@@ -331,10 +339,11 @@ export default function LearningGoalsManager({ learningGoals, onGoalsChange }: L
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-white/70 mb-2">
+                <label htmlFor="goal-priority" className="block text-sm font-medium text-white/70 mb-2">
                   Priority
                 </label>
                 <select
+                  id="goal-priority"
                   value={formData.priority}
                   onChange={(e) => setFormData({ ...formData, priority: e.target.value as 'low' | 'medium' | 'high' })}
                   className="w-full px-3 py-2 bg-white/10 border border-white/20 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-500"

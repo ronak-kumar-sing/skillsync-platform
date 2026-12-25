@@ -196,6 +196,8 @@ export default function SkillsManager({ userSkills, onSkillsChange }: SkillsMana
                       <button
                         key={level}
                         onClick={() => updateSkill(userSkill.skillId, level as 1 | 2 | 3 | 4 | 5)}
+                        aria-label={`Set ${userSkill.skill.name} to level ${level}`}
+                        aria-pressed={level === userSkill.proficiencyLevel}
                         className={`w-3 h-3 rounded-full transition-colors ${level <= userSkill.proficiencyLevel
                             ? getProficiencyColor(userSkill.proficiencyLevel)
                             : 'bg-white/20'
@@ -216,6 +218,7 @@ export default function SkillsManager({ userSkills, onSkillsChange }: SkillsMana
               </div>
               <button
                 onClick={() => removeSkill(userSkill.skillId)}
+                aria-label={`Remove ${userSkill.skill.name}`}
                 className="ml-4 p-2 text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded-lg transition-colors"
                 disabled={loading}
               >
@@ -236,10 +239,11 @@ export default function SkillsManager({ userSkills, onSkillsChange }: SkillsMana
 
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-white/70 mb-2">
+                <label htmlFor="new-skill" className="block text-sm font-medium text-white/70 mb-2">
                   Select Skill
                 </label>
                 <select
+                  id="new-skill"
                   value={selectedSkill}
                   onChange={(e) => setSelectedSkill(e.target.value)}
                   className="w-full px-3 py-2 bg-white/10 border border-white/20 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -262,6 +266,7 @@ export default function SkillsManager({ userSkills, onSkillsChange }: SkillsMana
                     <button
                       key={level}
                       onClick={() => setProficiencyLevel(level as 1 | 2 | 3 | 4 | 5)}
+                      aria-pressed={level === proficiencyLevel}
                       className={`w-8 h-8 rounded-full transition-colors ${level <= proficiencyLevel
                           ? getProficiencyColor(proficiencyLevel)
                           : 'bg-white/20 hover:bg-white/30'

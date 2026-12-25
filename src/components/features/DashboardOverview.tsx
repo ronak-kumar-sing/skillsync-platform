@@ -68,7 +68,7 @@ export function DashboardOverview() {
 
   if (loading) {
     return (
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div role="status" aria-label="Loading dashboard stats" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {Array.from({ length: 6 }).map((_, i) => (
           <GlassCard key={i} className="p-6">
             <LoadingSkeleton className="h-20" />
@@ -81,7 +81,7 @@ export function DashboardOverview() {
   if (error) {
     return (
       <GlassCard className="p-6 text-center">
-        <div className="text-red-400 mb-2">Failed to load dashboard stats</div>
+        <div role="alert" className="text-red-400 mb-2">Failed to load dashboard stats</div>
         <div className="text-white/60 text-sm">{error}</div>
       </GlassCard>
     );
@@ -101,8 +101,6 @@ export function DashboardOverview() {
         </svg>
       ),
       color: 'from-blue-400 to-blue-600',
-      change: '+12%',
-      changeType: 'positive' as const,
     },
     {
       title: 'Active Users',
@@ -113,8 +111,6 @@ export function DashboardOverview() {
         </svg>
       ),
       color: 'from-green-400 to-green-600',
-      change: '+8%',
-      changeType: 'positive' as const,
     },
     {
       title: 'Total Sessions',
@@ -125,8 +121,6 @@ export function DashboardOverview() {
         </svg>
       ),
       color: 'from-purple-400 to-purple-600',
-      change: '+15%',
-      changeType: 'positive' as const,
     },
     {
       title: 'Average Rating',
@@ -137,8 +131,6 @@ export function DashboardOverview() {
         </svg>
       ),
       color: 'from-yellow-400 to-yellow-600',
-      change: '+0.2',
-      changeType: 'positive' as const,
     },
     {
       title: 'Match Success Rate',
@@ -149,11 +141,9 @@ export function DashboardOverview() {
         </svg>
       ),
       color: 'from-emerald-400 to-emerald-600',
-      change: '+2.1%',
-      changeType: 'positive' as const,
     },
     {
-      title: 'Skills Learned',
+      title: 'Skills Listed',
       value: stats.totalSkillsLearned.toLocaleString(),
       icon: (
         <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -161,8 +151,6 @@ export function DashboardOverview() {
         </svg>
       ),
       color: 'from-indigo-400 to-indigo-600',
-      change: '+25%',
-      changeType: 'positive' as const,
     },
   ];
 
@@ -186,10 +174,6 @@ export function DashboardOverview() {
                 <div className="flex items-center justify-between mb-4">
                   <div className={`p-3 rounded-lg bg-gradient-to-br ${card.color} text-white`}>
                     {card.icon}
-                  </div>
-                  <div className={`text-sm font-medium ${card.changeType === 'positive' ? 'text-green-400' : 'text-red-400'
-                    }`}>
-                    {card.change}
                   </div>
                 </div>
 

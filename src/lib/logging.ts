@@ -332,7 +332,7 @@ class Logger {
             const navEntry = entry as PerformanceNavigationTiming;
             this.performance({
               name: 'page_load_time',
-              value: navEntry.loadEventEnd - navEntry.navigationStart,
+              value: navEntry.loadEventEnd - navEntry.startTime,
               unit: 'ms',
               context: {
                 type: navEntry.type,

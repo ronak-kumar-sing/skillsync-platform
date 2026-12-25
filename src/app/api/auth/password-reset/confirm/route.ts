@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { AuthService } from '@/services/auth.service';
 import { passwordResetConfirmSchema, validateRequest } from '@/lib/validation';
 import { rateLimitMiddleware, getClientIP, sanitizeRequestBody, securityHeadersMiddleware } from '@/lib/middleware';
+import { errorResponse } from '@/lib/api-errors';
 
 export async function POST(request: NextRequest) {
   try {
@@ -50,12 +51,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error('Password reset confirmation error:', error);
 
-    const errorMessage = error instanceof Error ? error.message : 'Password reset failed';
-
-    return NextResponse.json(
-      { error: errorMessage },
-      { status: 400 }
-    );
+    return errorResponse(error, 'Password reset failed', 400);
   }
 }
 

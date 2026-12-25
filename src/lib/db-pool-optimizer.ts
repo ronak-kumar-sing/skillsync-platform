@@ -1,3 +1,4 @@
+import { cpus } from 'os';
 import { PrismaClient } from '@prisma/client';
 import { performanceMonitor } from './performance-monitor';
 
@@ -33,7 +34,7 @@ export class DatabasePoolOptimizer {
    */
   private getOptimalPoolConfig(): PoolConfig {
     const isProduction = process.env.NODE_ENV === 'production';
-    const cpuCount = require('os').cpus().length;
+    const cpuCount = cpus().length;
 
     return {
       min: isProduction ? 2 : 1,

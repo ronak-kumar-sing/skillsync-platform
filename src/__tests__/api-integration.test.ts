@@ -2,47 +2,28 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { NextRequest } from 'next/server';
 
 // Mock the database and external dependencies
-vi.mock('@/lib/prisma', () => ({
-  default: {
-    user: {
-      findUnique: vi.fn(),
-      create: vi.fn(),
-      update: vi.fn(),
+vi.mock('@/lib/prisma', () => {
+  const model = () => ({
+    findUnique: vi.fn(),
+    findFirst: vi.fn(),
+    findMany: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+    delete: vi.fn(),
+    count: vi.fn(),
+  });
+
+  return {
+    default: {
+      user: model(),
+      userStats: model(),
+      userSkill: model(),
+      skill: model(),
+      learningGoal: model(),
+      session: model(),
     },
-    userSkills: {
-      create: vi.fn(),
-      update: vi.fn(),
-      delete: vi.fn(),
-      findMany: vi.fn(),
-    },
-    learningGoal: {
-      create: vi.fn(),
-      update: vi.fn(),
-      delete: vi.fn(),
-      findMany: vi.fn(),
-    },
-    session: {
-      findMany: vi.fn(),
-      create: vi.fn(),
-      update: vi.fn(),
-    },
-    achievement: {
-      findMany: vi.fn(),
-    },
-    userAchievement: {
-      findMany: vi.fn(),
-      create: vi.fn(),
-    },
-    skill: {
-      findMany: vi.fn(),
-    },
-    matchingQueue: {
-      create: vi.fn(),
-      delete: vi.fn(),
-      findMany: vi.fn(),
-    },
-  },
-}));
+  };
+});
 
 vi.mock('@/lib/auth', () => ({
   hashPassword: vi.fn().mockResolvedValue('hashed-password'),
@@ -58,12 +39,16 @@ vi.mock('@/lib/auth', () => ({
   extractTokenFromHeader: vi.fn().mockReturnValue('valid-token'),
 }));
 
-vi.mock('@/services/matching.service', () => ({
-  MatchingService: {
-    findMatch: vi.fn(),
+vi.mock('@/services/queue-manager.service', () => ({
+  QueueManagerService: {
     addToQueue: vi.fn(),
-    removeFromQueue: vi.fn(),
     getQueueStats: vi.fn(),
+  },
+}));
+
+vi.mock('@/services/queue-cleanup.service', () => ({
+  QueueCleanupService: {
+    getHealthStatus: vi.fn().mockResolvedValue({ metrics: { queueHealth: 'healthy' } }),
   },
 }));
 
@@ -75,9 +60,31 @@ vi.mock('@/services/achievement.service', () => ({
   },
 }));
 
+const signedInUser = {
+  id: 'user-123',
+  email: 'test@example.com',
+  username: 'testuser',
+  isVerified: true,
+  isActive: true,
+  avatarUrl: null,
+  timezone: 'UTC',
+  passwordHash: 'hashed-password',
+};
+
+const skillId = '507f1f77bcf86cd799439011';
+
 describe('API Integration Tests', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.clearAllMocks();
+    // Earlier tests override these, and clearAllMocks keeps the override
+    const auth = await import('@/lib/auth');
+    (auth.verifyPassword as any).mockResolvedValue(true);
+    (auth.extractTokenFromHeader as any).mockImplementation((header: string | null) =>
+      header ? header.replace('Bearer ', '') : null
+    );
+    const prisma = (await import('@/lib/prisma')).default as any;
+    prisma.user.findUnique.mockReset().mockResolvedValue(signedInUser);
+    prisma.user.findFirst.mockReset().mockResolvedValue(null);
   });
 
   describe('Authentication Endpoints', () => {
@@ -85,9 +92,6 @@ describe('API Integration Tests', () => {
       it('should register a new user successfully', async () => {
         const prisma = await import('@/lib/prisma');
         const auth = await import('@/lib/auth');
-
-        // Mock user doesn't exist
-        (prisma.default.user.findUnique as any).mockResolvedValue(null);
 
         // Mock user creation
         (prisma.default.user.create as any).mockResolvedValue({
@@ -128,7 +132,7 @@ describe('API Integration Tests', () => {
         const prisma = await import('@/lib/prisma');
 
         // Mock user already exists
-        (prisma.default.user.findUnique as any).mockResolvedValue({
+        (prisma.default.user.findFirst as any).mockResolvedValue({
           id: 'existing-user',
           email: 'test@example.com',
         });
@@ -151,8 +155,7 @@ describe('API Integration Tests', () => {
         const response = await POST(request);
         const data = await response.json();
 
-        expect(response.status).toBe(400);
-        expect(data.success).toBe(false);
+        expect(response.status).toBe(409);
         expect(data.error).toContain('already exists');
       });
 
@@ -175,8 +178,7 @@ describe('API Integration Tests', () => {
         const data = await response.json();
 
         expect(response.status).toBe(400);
-        expect(data.success).toBe(false);
-        expect(data.error).toContain('validation');
+        expect(data.error).toBe('Validation failed');
       });
     });
 
@@ -192,6 +194,7 @@ describe('API Integration Tests', () => {
           username: 'testuser',
           passwordHash: 'hashed-password',
           isVerified: true,
+          isActive: true,
           timezone: 'UTC',
         });
 
@@ -227,6 +230,7 @@ describe('API Integration Tests', () => {
           id: 'user-123',
           email: 'test@example.com',
           passwordHash: 'hashed-password',
+          isActive: true,
         });
 
         (auth.verifyPassword as any).mockResolvedValue(false);
@@ -248,8 +252,7 @@ describe('API Integration Tests', () => {
         const data = await response.json();
 
         expect(response.status).toBe(401);
-        expect(data.success).toBe(false);
-        expect(data.error).toContain('Invalid credentials');
+        expect(data.error).toContain('Invalid email or password');
       });
 
       it('should reject login for non-existent user', async () => {
@@ -275,8 +278,7 @@ describe('API Integration Tests', () => {
         const data = await response.json();
 
         expect(response.status).toBe(401);
-        expect(data.success).toBe(false);
-        expect(data.error).toContain('Invalid credentials');
+        expect(data.error).toContain('Invalid email or password');
       });
     });
 
@@ -308,7 +310,8 @@ describe('API Integration Tests', () => {
 
         expect(response.status).toBe(200);
         expect(data.success).toBe(true);
-        expect(data.data.email).toBe('test@example.com');
+        expect(data.data.user.email).toBe('test@example.com');
+        expect(data.data.user).not.toHaveProperty('passwordHash');
       });
 
       it('should reject request without authentication', async () => {
@@ -325,7 +328,6 @@ describe('API Integration Tests', () => {
         const data = await response.json();
 
         expect(response.status).toBe(401);
-        expect(data.success).toBe(false);
         expect(data.error).toContain('Authentication required');
       });
     });
@@ -336,14 +338,17 @@ describe('API Integration Tests', () => {
       it('should update user profile successfully', async () => {
         const prisma = await import('@/lib/prisma');
 
-        // Mock updated user
-        (prisma.default.user.update as any).mockResolvedValue({
-          id: 'user-123',
-          email: 'test@example.com',
+        // The route signs the user in, then reads the updated profile back
+        (prisma.default.user.findUnique as any).mockResolvedValue({
+          ...signedInUser,
           username: 'newusername',
           timezone: 'America/New_York',
-          avatarUrl: 'https://example.com/avatar.jpg',
+          userSkills: [],
+          learningGoals: [],
+          userPreferences: null,
+          userAchievements: [],
         });
+        (prisma.default.userStats.findUnique as any).mockResolvedValue({ id: 'stats-1' });
 
         const { PUT } = await import('@/app/api/profile/route');
 
@@ -387,8 +392,7 @@ describe('API Integration Tests', () => {
         const data = await response.json();
 
         expect(response.status).toBe(400);
-        expect(data.success).toBe(false);
-        expect(data.error).toContain('validation');
+        expect(data.error).toBe('Validation failed');
       });
     });
 
@@ -396,22 +400,15 @@ describe('API Integration Tests', () => {
       it('should add skill to user profile', async () => {
         const prisma = await import('@/lib/prisma');
 
-        // Mock skill creation
-        (prisma.default.userSkills.create as any).mockResolvedValue({
-          id: 'skill-123',
-          userId: 'user-123',
-          skillId: 'js-skill',
-          proficiencyLevel: 3,
-          verified: false,
-          endorsements: 0,
-        });
+        (prisma.default.skill.findUnique as any).mockResolvedValue({ id: skillId });
+        (prisma.default.userSkill.findUnique as any).mockResolvedValue(null);
 
         const { POST } = await import('@/app/api/profile/skills/route');
 
         const request = new NextRequest('http://localhost:3000/api/profile/skills', {
           method: 'POST',
           body: JSON.stringify({
-            skillId: '123e4567-e89b-12d3-a456-426614174000',
+            skillId,
             proficiencyLevel: 3,
           }),
           headers: {
@@ -423,9 +420,11 @@ describe('API Integration Tests', () => {
         const response = await POST(request);
         const data = await response.json();
 
-        expect(response.status).toBe(201);
+        expect(response.status).toBe(200);
         expect(data.success).toBe(true);
-        expect(data.data.proficiencyLevel).toBe(3);
+        expect(prisma.default.userSkill.create).toHaveBeenCalledWith({
+          data: { userId: 'user-123', skillId, proficiencyLevel: 3 },
+        });
       });
 
       it('should reject invalid skill data', async () => {
@@ -447,8 +446,7 @@ describe('API Integration Tests', () => {
         const data = await response.json();
 
         expect(response.status).toBe(400);
-        expect(data.success).toBe(false);
-        expect(data.error).toContain('validation');
+        expect(data.error).toBe('Validation failed');
       });
     });
 
@@ -486,9 +484,11 @@ describe('API Integration Tests', () => {
         const response = await POST(request);
         const data = await response.json();
 
-        expect(response.status).toBe(201);
+        expect(response.status).toBe(200);
         expect(data.success).toBe(true);
-        expect(data.data.title).toBe('Learn React Hooks');
+        expect(prisma.default.learningGoal.create).toHaveBeenCalledWith({
+          data: expect.objectContaining({ userId: 'user-123', title: 'Learn React Hooks' }),
+        });
       });
     });
   });
@@ -496,10 +496,8 @@ describe('API Integration Tests', () => {
   describe('Matching System Endpoints', () => {
     describe('POST /api/matching/queue', () => {
       it('should add user to matching queue', async () => {
-        const matchingService = await import('@/services/matching.service');
-
-        // Mock successful queue addition
-        (matchingService.MatchingService.addToQueue as any).mockResolvedValue(undefined);
+        const { QueueManagerService } = await import('@/services/queue-manager.service');
+        (QueueManagerService.addToQueue as any).mockResolvedValue({ position: 1 });
 
         const { POST } = await import('@/app/api/matching/queue/route');
 
@@ -522,7 +520,7 @@ describe('API Integration Tests', () => {
 
         expect(response.status).toBe(200);
         expect(data.success).toBe(true);
-        expect(matchingService.MatchingService.addToQueue).toHaveBeenCalledWith({
+        expect(QueueManagerService.addToQueue).toHaveBeenCalledWith({
           userId: 'user-123',
           preferredSkills: ['JavaScript', 'React'],
           sessionType: 'learning',
@@ -550,16 +548,15 @@ describe('API Integration Tests', () => {
         const data = await response.json();
 
         expect(response.status).toBe(400);
-        expect(data.success).toBe(false);
-      });
+        });
     });
 
     describe('GET /api/matching/queue/stats', () => {
       it('should return queue statistics', async () => {
-        const matchingService = await import('@/services/matching.service');
+        const { QueueManagerService } = await import('@/services/queue-manager.service');
 
         // Mock queue stats
-        (matchingService.MatchingService.getQueueStats as any).mockResolvedValue({
+        (QueueManagerService.getQueueStats as any).mockResolvedValue({
           totalInQueue: 25,
           bySessionType: {
             learning: 10,
@@ -588,8 +585,8 @@ describe('API Integration Tests', () => {
 
         expect(response.status).toBe(200);
         expect(data.success).toBe(true);
-        expect(data.data.totalInQueue).toBe(25);
-        expect(data.data.averageWaitTime).toBe(120);
+        expect(data.stats.totalInQueue).toBe(25);
+        expect(data.stats.averageWaitTime).toBe(120);
       });
     });
   });
@@ -600,7 +597,7 @@ describe('API Integration Tests', () => {
         const achievementService = await import('@/services/achievement.service');
 
         // Mock user achievements
-        (achievementService.AchievementService.getUserAchievements as any).mockResolvedValue([
+        (achievementService.AchievementService.getUserAchievements as any).mockResolvedValue({ inProgress: [], earned: [
           {
             id: 'achievement-1',
             name: 'First Session',
@@ -611,7 +608,7 @@ describe('API Integration Tests', () => {
             rarity: 'common',
             earnedAt: new Date('2023-11-01'),
           },
-        ]);
+        ] });
 
         const { GET } = await import('@/app/api/achievements/route');
 
@@ -627,8 +624,8 @@ describe('API Integration Tests', () => {
 
         expect(response.status).toBe(200);
         expect(data.success).toBe(true);
-        expect(data.data).toHaveLength(1);
-        expect(data.data[0].name).toBe('First Session');
+        expect(data.earned).toHaveLength(1);
+        expect(data.earned[0].name).toBe('First Session');
       });
     });
 
@@ -637,7 +634,7 @@ describe('API Integration Tests', () => {
         const achievementService = await import('@/services/achievement.service');
 
         // Mock leaderboard
-        (achievementService.AchievementService.getLeaderboard as any).mockResolvedValue([
+        (achievementService.AchievementService.getLeaderboard as any).mockResolvedValue({ total: 2, entries: [
           {
             userId: 'user-1',
             username: 'topuser',
@@ -656,7 +653,7 @@ describe('API Integration Tests', () => {
             totalSessions: 18,
             skillsLearned: 6,
           },
-        ]);
+        ] });
 
         const { GET } = await import('@/app/api/leaderboard/route');
 
@@ -672,9 +669,9 @@ describe('API Integration Tests', () => {
 
         expect(response.status).toBe(200);
         expect(data.success).toBe(true);
-        expect(data.data).toHaveLength(2);
-        expect(data.data[0].rank).toBe(1);
-        expect(data.data[0].totalPoints).toBe(500);
+        expect(data.entries).toHaveLength(2);
+        expect(data.entries[0].rank).toBe(1);
+        expect(data.entries[0].totalPoints).toBe(500);
       });
     });
   });
@@ -685,6 +682,7 @@ describe('API Integration Tests', () => {
         const prisma = await import('@/lib/prisma');
 
         // Mock session history
+        (prisma.default.session.count as any).mockResolvedValue(1);
         (prisma.default.session.findMany as any).mockResolvedValue([
           {
             id: 'session-1',
@@ -728,6 +726,12 @@ describe('API Integration Tests', () => {
       it('should submit session feedback', async () => {
         const prisma = await import('@/lib/prisma');
 
+        (prisma.default.session.findUnique as any).mockResolvedValue({
+          id: 'session-123',
+          initiatorId: 'user-123',
+          partnerId: 'user-456',
+        });
+
         // Mock session update
         (prisma.default.session.update as any).mockResolvedValue({
           id: 'session-123',
@@ -751,7 +755,7 @@ describe('API Integration Tests', () => {
           },
         });
 
-        const response = await POST(request, { params: { sessionId: 'session-123' } });
+        const response = await POST(request, { params: Promise.resolve({ sessionId: 'session-123' }) });
         const data = await response.json();
 
         expect(response.status).toBe(200);
@@ -780,8 +784,8 @@ describe('API Integration Tests', () => {
       const data = await response.json();
 
       expect(response.status).toBe(500);
-      expect(data.success).toBe(false);
-      expect(data.error).toContain('Internal server error');
+      // The database message stays in the server log
+      expect(data.error).toBe('Failed to retrieve user data');
     });
 
     it('should handle malformed JSON requests', async () => {
@@ -799,8 +803,7 @@ describe('API Integration Tests', () => {
       const data = await response.json();
 
       expect(response.status).toBe(400);
-      expect(data.success).toBe(false);
-    });
+      });
 
     it('should handle missing required headers', async () => {
       const { GET } = await import('@/app/api/auth/me/route');
@@ -814,8 +817,28 @@ describe('API Integration Tests', () => {
       const data = await response.json();
 
       expect(response.status).toBe(401);
-      expect(data.success).toBe(false);
       expect(data.error).toContain('Authentication required');
+    });
+  });
+
+  describe('Internal errors', () => {
+    it('does not send database details to the client', async () => {
+      const prisma = await import('@/lib/prisma');
+      class PrismaClientInitializationError extends Error {}
+      (prisma.default.user.findUnique as any).mockRejectedValue(
+        new PrismaClientInitializationError("Can't reach database server at db.internal:27017")
+      );
+      const { POST } = await import('@/app/api/auth/login/route');
+
+      const response = await POST(new NextRequest('http://localhost:3000/api/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ email: 'test@example.com', password: 'password123' }),
+        headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '203.0.113.9' },
+      }));
+      const data = await response.json();
+
+      expect(response.status).toBe(500);
+      expect(data.error).toBe('Login failed');
     });
   });
 

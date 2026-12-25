@@ -183,8 +183,9 @@ export const updateProfileSchema = Joi.object<UpdateProfileRequest>({
 
 // Skill management validation schemas
 export const addSkillSchema = Joi.object<AddSkillRequest>({
-  skillId: Joi.string().uuid().required().messages({
-    'string.uuid': 'Skill ID must be a valid UUID',
+  skillId: Joi.string().hex().length(24).required().messages({
+    'string.hex': 'Skill ID is not valid',
+    'string.length': 'Skill ID is not valid',
     'any.required': 'Skill ID is required',
   }),
   proficiencyLevel: Joi.number().integer().min(1).max(5).required().messages({

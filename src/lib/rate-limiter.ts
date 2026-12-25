@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import Redis from 'ioredis';
 
+declare global {
+  // In-memory fallback store used when Redis is unavailable.
+  var rateLimitStore: Map<string, { count: number; resetTime: number }> | undefined;
+}
+
 // Redis client for rate limiting
 let redis: Redis | null = null;
 
@@ -66,12 +71,14 @@ export const RateLimitConfig = {
 /**
  * Rate limiter class with Redis backend
  */
+type RateLimitSettings = { windowMs: number; maxRequests: number };
+
 export class RateLimiter {
-  private config: typeof RateLimitConfig[keyof typeof RateLimitConfig];
+  private config: RateLimitSettings;
   private keyPrefix: string;
 
   constructor(
-    config: typeof RateLimitConfig[keyof typeof RateLimitConfig],
+    config: RateLimitSettings,
     keyPrefix: string
   ) {
     this.config = config;
@@ -131,13 +138,8 @@ export class RateLimiter {
       };
     } catch (error) {
       console.error('Rate limiting error:', error);
-      // Allow request on error to avoid blocking legitimate users
-      return {
-        allowed: true,
-        remaining: this.config.maxRequests,
-        resetTime: now + this.config.windowMs,
-        totalHits: 1,
-      };
+      // Keep limiting from memory so a Redis outage does not lift brute-force protection
+      return this.fallbackRateLimit(identifier);
     }
   }
 
@@ -284,7 +286,7 @@ export class UserRateLimiter {
     remaining: number;
     resetTime: number;
   }> {
-    const config = this.userLimits[limitType];
+    const config: RateLimitSettings = this.userLimits[limitType];
     const limiter = new RateLimiter(config, `user_${limitType}`);
 
     const result = await limiter.checkRateLimit(userId);

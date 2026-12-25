@@ -224,6 +224,7 @@ export function AchievementNotification({ className = '' }: AchievementNotificat
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   transition={{ delay: 2 }}
+                  aria-label="Close"
                   onClick={() => {
                     setIsVisible(false);
                     achievementNotificationService.skipCurrent();

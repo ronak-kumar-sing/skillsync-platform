@@ -115,6 +115,9 @@ export function useWebRTC({
   const [isAdaptiveStreamingEnabled, setIsAdaptiveStreamingEnabledState] = useState(true);
 
   const webrtcServiceRef = useRef<WebRTCService | null>(null);
+  const startedServiceRef = useRef<WebRTCService | null>(null);
+  // Re-renders once the service exists, so auto start can run
+  const [service, setService] = useState<WebRTCService | null>(null);
   const dataChannelCallbackRef = useRef<((message: any) => void) | null>(null);
 
   // Initialize WebRTC service
@@ -125,8 +128,10 @@ export function useWebRTC({
 
     const webrtcService = new WebRTCService(socket, sessionId);
     webrtcServiceRef.current = webrtcService;
+    setService(webrtcService);
 
     return () => {
+      socket.emit('leave_session', { sessionId });
       webrtcService.close();
       webrtcServiceRef.current = null;
     };
@@ -134,10 +139,11 @@ export function useWebRTC({
 
   // Auto-start connection if enabled
   useEffect(() => {
-    if (autoStart && webrtcServiceRef.current && connectionState === 'new') {
+    if (autoStart && service && startedServiceRef.current !== service) {
+      startedServiceRef.current = service;
       startConnection();
     }
-  }, [autoStart, connectionState]);
+  }, [autoStart, service]);
 
   // Start WebRTC connection with enhanced error handling
   const startConnection = useCallback(async () => {
@@ -239,7 +245,7 @@ export function useWebRTC({
         });
 
         // Log quality issues
-        if (quality.rating === 'poor') {
+        if (quality.level === 'poor' || quality.level === 'critical') {
           logger.webrtc('Poor connection quality detected', {
             sessionId: sessionId || undefined,
             metadata: { quality }
@@ -255,11 +261,15 @@ export function useWebRTC({
         });
       },
       onError: (err) => {
+        // Blocked camera or microphone is the one failure the user can fix
+        const blocked = /permission denied|notallowederror/i.test(err.message);
         const error = new SkillSyncError(
           err.message,
           'WEBRTC_FAILED',
           'high',
-          undefined,
+          blocked
+            ? 'Camera or microphone access was blocked (Permission denied). Allow access in your browser and reload.'
+            : undefined,
           {
             sessionId: sessionId || undefined,
             component: 'WebRTCService',
@@ -282,8 +292,11 @@ export function useWebRTC({
       } else {
         await webrtcServiceRef.current.initializeAsReceiver(events);
       }
+
+      // Join only once camera and peer connection are ready to negotiate
+      socket?.emit('join_session', { sessionId });
     });
-  }, [isInitiator, sessionId, errorHandler]);
+  }, [isInitiator, sessionId, socket, errorHandler]);
 
   // Close connection
   const closeConnection = useCallback(() => {
@@ -300,7 +313,6 @@ export function useWebRTC({
     setConnectionQuality(null);
     setQualityHistory([]);
     setCurrentQualityLevel('high');
-    setError(null);
   }, []);
 
   // Toggle video

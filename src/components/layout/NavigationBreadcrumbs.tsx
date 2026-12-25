@@ -68,7 +68,7 @@ export const NavigationBreadcrumbs = ({
   const pathname = usePathname();
 
   const breadcrumbs = useMemo(() => {
-    const segments = pathname.split('/').filter(Boolean);
+    const segments = (pathname ?? '').split('/').filter(Boolean);
     const items: BreadcrumbItem[] = [];
 
     if (showHome) {

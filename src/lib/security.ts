@@ -30,7 +30,7 @@ export class DataEncryption {
     try {
       const key = this.getEncryptionKey();
       const iv = crypto.randomBytes(this.ivLength);
-      const cipher = crypto.createCipherGCM(this.algorithm, key, iv);
+      const cipher = crypto.createCipheriv(this.algorithm, key, iv);
 
       let encrypted = cipher.update(text, 'utf8', 'hex');
       encrypted += cipher.final('hex');
@@ -61,7 +61,7 @@ export class DataEncryption {
       const tag = Buffer.from(parts[1], 'hex');
       const encrypted = parts[2];
 
-      const decipher = crypto.createDecipherGCM(this.algorithm, key, iv);
+      const decipher = crypto.createDecipheriv(this.algorithm, key, iv);
       decipher.setAuthTag(tag);
 
       let decrypted = decipher.update(encrypted, 'hex', 'utf8');
@@ -142,6 +142,7 @@ export class InputSanitizer {
   static sanitizeEmail(email: string): string {
     return email
       .toLowerCase()
+      .replace(/<[^>]*>/g, '') // Remove whole tags, not only their brackets
       .trim()
       .replace(/[^a-zA-Z0-9@._-]/g, '')
       .substring(0, 254); // RFC 5321 limit
@@ -152,6 +153,7 @@ export class InputSanitizer {
    */
   static sanitizeSqlInput(input: string): string {
     return input
+      .replace(/(['";]\s*)(DROP|DELETE|TRUNCATE|ALTER|EXEC)\b/gi, '$1')
       .replace(/[';\\]/g, '') // Remove SQL injection characters
       .replace(/--/g, '') // Remove SQL comments
       .replace(/\/\*/g, '') // Remove SQL block comments

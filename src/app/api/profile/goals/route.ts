@@ -3,6 +3,7 @@ import { ProfileService } from '@/services/profile.service';
 import { validateRequest, createLearningGoalSchema } from '@/lib/validation';
 import { verifyAuthToken } from '@/lib/middleware';
 import { CreateLearningGoalRequest } from '@/types';
+import { errorResponse } from '@/lib/api-errors';
 
 /**
  * POST /api/profile/goals - Create a new learning goal
@@ -36,16 +37,6 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error('Create learning goal error:', error);
 
-    if (error instanceof Error) {
-      return NextResponse.json(
-        { error: error.message },
-        { status: 400 }
-      );
-    }
-
-    return NextResponse.json(
-      { error: 'Failed to create learning goal' },
-      { status: 500 }
-    );
+    return errorResponse(error, 'Failed to create learning goal');
   }
 }

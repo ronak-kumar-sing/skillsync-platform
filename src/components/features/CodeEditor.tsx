@@ -47,7 +47,7 @@ export function CodeEditor({
   const [localContent, setLocalContent] = useState(codeState.content);
   const [cursorPosition, setCursorPosition] = useState({ line: 0, column: 0 });
   const [isTyping, setIsTyping] = useState(false);
-  const typingTimeoutRef = useRef<NodeJS.Timeout>();
+  const typingTimeoutRef = useRef<NodeJS.Timeout | undefined>(undefined);
 
   // Sync external changes to local state
   useEffect(() => {

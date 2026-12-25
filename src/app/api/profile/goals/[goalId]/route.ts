@@ -3,6 +3,7 @@ import { ProfileService } from '@/services/profile.service';
 import { validateRequest, updateLearningGoalSchema } from '@/lib/validation';
 import { verifyAuthToken } from '@/lib/middleware';
 import { UpdateLearningGoalRequest } from '@/types';
+import { errorResponse } from '@/lib/api-errors';
 
 /**
  * PUT /api/profile/goals/[goalId] - Update a learning goal
@@ -40,17 +41,7 @@ export async function PUT(
   } catch (error) {
     console.error('Update learning goal error:', error);
 
-    if (error instanceof Error) {
-      return NextResponse.json(
-        { error: error.message },
-        { status: 400 }
-      );
-    }
-
-    return NextResponse.json(
-      { error: 'Failed to update learning goal' },
-      { status: 500 }
-    );
+    return errorResponse(error, 'Failed to update learning goal');
   }
 }
 
@@ -80,16 +71,6 @@ export async function DELETE(
   } catch (error) {
     console.error('Delete learning goal error:', error);
 
-    if (error instanceof Error) {
-      return NextResponse.json(
-        { error: error.message },
-        { status: 400 }
-      );
-    }
-
-    return NextResponse.json(
-      { error: 'Failed to delete learning goal' },
-      { status: 500 }
-    );
+    return errorResponse(error, 'Failed to delete learning goal');
   }
 }

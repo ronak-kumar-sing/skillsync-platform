@@ -107,14 +107,14 @@ export const UserFlowProvider = ({ children }: UserFlowProviderProps) => {
 
   // Check if user needs onboarding
   useEffect(() => {
-    if (!isLoading && user && !user.isOnboarded) {
+    if (!isLoading && user && user.isOnboarded === false) {
       startFlow('onboarding');
     }
   }, [user, isLoading]);
 
   // Check for incomplete profile
   useEffect(() => {
-    if (!isLoading && user && user.isOnboarded && !user.profileComplete) {
+    if (!isLoading && user && user.isOnboarded && user.profileComplete === false) {
       // Show profile completion flow after a delay
       const timer = setTimeout(() => {
         if (!currentFlow) {
@@ -123,6 +123,7 @@ export const UserFlowProvider = ({ children }: UserFlowProviderProps) => {
       }, 2000);
       return () => clearTimeout(timer);
     }
+    return undefined;
   }, [user, isLoading, currentFlow]);
 
   const startFlow = (flowName: string) => {

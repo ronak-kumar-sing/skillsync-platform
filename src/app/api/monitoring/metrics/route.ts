@@ -1,8 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { verifyAuthToken } from '@/lib/middleware';
 import { performanceMonitor } from '@/lib/performance-monitor';
 
 export async function GET(request: NextRequest) {
   try {
+    // Server internals are not public
+    if (!(await verifyAuthToken(request))) {
+      return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 });
+    }
+
     const { searchParams } = new URL(request.url);
     const timeRange = parseInt(searchParams.get('timeRange') || '3600000'); // Default 1 hour
     const format = searchParams.get('format') || 'json';

@@ -153,7 +153,7 @@ const SessionsPage: React.FC = () => {
   if (!user) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-gray-900 via-blue-900 to-purple-900 flex items-center justify-center p-6">
-        <GlassCard className="text-center">
+        <GlassCard className="text-center p-6">
           <h2 className="text-xl font-bold text-white mb-4">Authentication Required</h2>
           <p className="text-gray-300 mb-6">Please log in to access your sessions.</p>
           <Link href="/auth">
@@ -191,8 +191,8 @@ const SessionsPage: React.FC = () => {
 
         {/* Session Metrics */}
         {sessionMetrics && (
-          <GlassCard>
-            <h3 className="text-lg font-semibold text-white mb-4">Today's Statistics</h3>
+          <GlassCard className="p-6">
+            <h3 className="text-lg font-semibold text-white mb-4">Today&apos;s Statistics</h3>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <div className="text-center">
                 <div className="text-2xl font-bold text-blue-400">{sessionMetrics.activeSessions}</div>
@@ -243,7 +243,7 @@ const SessionsPage: React.FC = () => {
               ))}
             </div>
           ) : error ? (
-            <GlassCard className="text-center">
+            <GlassCard className="text-center p-6">
               <div className="text-red-400 mb-4">⚠️ {error}</div>
               <GlassButton
                 variant="ghost"
@@ -253,14 +253,14 @@ const SessionsPage: React.FC = () => {
               </GlassButton>
             </GlassCard>
           ) : activeSessions.length === 0 ? (
-            <GlassCard className="text-center py-12">
+            <GlassCard className="text-center px-6 py-12">
               <div className="w-16 h-16 bg-blue-500/20 rounded-full flex items-center justify-center mx-auto mb-4">
                 <svg className="w-8 h-8 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
                 </svg>
               </div>
               <h3 className="text-lg font-semibold text-white mb-2">No Active Sessions</h3>
-              <p className="text-gray-300 mb-6">You don't have any active sessions right now.</p>
+              <p className="text-gray-300 mb-6">You don&apos;t have any active sessions right now.</p>
               <Link href="/match">
                 <GlassButton>Find a Learning Partner</GlassButton>
               </Link>
@@ -394,7 +394,7 @@ const SessionsPage: React.FC = () => {
         </div>
 
         {/* Quick Actions */}
-        <GlassCard>
+        <GlassCard className="p-6">
           <h3 className="text-lg font-semibold text-white mb-4">Quick Actions</h3>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <Link href="/match">

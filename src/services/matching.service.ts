@@ -212,7 +212,7 @@ export class MatchingService {
         preferredSessionTypes: user.userPreferences.preferredSessionTypes as ('learning' | 'teaching' | 'collaboration')[],
         maxSessionDuration: user.userPreferences.maxSessionDuration,
         communicationStyle: user.userPreferences.communicationStyle as 'formal' | 'casual' | 'balanced',
-        availabilitySchedule: user.userPreferences.availabilitySchedule as AvailabilitySchedule,
+        availabilitySchedule: user.userPreferences.availabilitySchedule as unknown as AvailabilitySchedule,
         languagePreferences: user.userPreferences.languagePreferences,
         createdAt: user.userPreferences.createdAt,
         updatedAt: user.userPreferences.updatedAt,
@@ -285,7 +285,7 @@ export class MatchingService {
    * Get compatible session types for matching
    */
   private static getCompatibleSessionTypes(sessionType: string): string[] {
-    return SESSION_COMPATIBILITY[sessionType as keyof typeof SESSION_COMPATIBILITY] || ['collaboration'];
+    return [...(SESSION_COMPATIBILITY[sessionType as keyof typeof SESSION_COMPATIBILITY] ?? ['collaboration'])];
   }
 
   /**
@@ -650,7 +650,16 @@ export class MatchingService {
     }
     factors++;
 
-    return factors > 0 ? score / factors : 0.5;
+    let compatibility = factors > 0 ? score / factors : 0.5;
+
+    // Without a shared language a call is hard, however well the rest fits
+    if (commonLanguages.length === 0) compatibility *= 0.6;
+
+    // Formal and casual clash; a matching schedule should not hide that
+    const styles = [requesterPrefs.communicationStyle, candidatePrefs.communicationStyle];
+    if (styles.includes('formal') && styles.includes('casual')) compatibility *= 0.9;
+
+    return compatibility;
   }
 
   /**
@@ -661,7 +670,7 @@ export class MatchingService {
     candidateId: string,
     requesterStats: UserProfile['stats'],
     candidateStats: UserProfile['stats']
-  ): number {
+  ): Promise<number> {
     // Check if users have had sessions together before
     const previousSessions = await prisma.session.findMany({
       where: {
@@ -677,7 +686,13 @@ export class MatchingService {
         sessionType: true,
         createdAt: true,
       },
+    }).catch((error) => {
+      // History only refines the score, so a failed lookup must not block matching
+      console.error('Could not load session history:', error);
+      return null;
     });
+
+    if (previousSessions === null) return 0.5;
 
     let score = 0.5; // Base score
 
@@ -733,6 +748,11 @@ export class MatchingService {
 
         if (statFactors > 0) {
           score = statScore / statFactors;
+        }
+
+        // With little history there is little to judge, so stay close to neutral
+        if (Math.min(requesterExperience, candidateExperience) < 3) {
+          score = (score + 0.5) / 2;
         }
       }
     }

@@ -194,12 +194,21 @@ describe('Validation Library', () => {
   describe('Skill Management Validation', () => {
     it('should validate adding skills', () => {
       const validSkill: AddSkillRequest = {
-        skillId: '123e4567-e89b-12d3-a456-426614174000',
+        skillId: '65f1c0a2b3d4e5f6a7b8c9d0',
         proficiencyLevel: 3,
       };
 
       const result = validateRequest(addSkillSchema, validSkill);
       expect(result.isValid).toBe(true);
+    });
+
+    // Regression: the schema once required a UUID, so no skill could be added
+    it('should reject a UUID, which is not a database ID', () => {
+      const result = validateRequest(addSkillSchema, {
+        skillId: '123e4567-e89b-12d3-a456-426614174000',
+        proficiencyLevel: 3,
+      });
+      expect(result.isValid).toBe(false);
     });
 
     it('should reject invalid skill IDs', () => {

@@ -4,6 +4,7 @@ import { verifyAccessToken, extractTokenFromHeader } from '@/lib/auth';
 import { rateLimitMiddleware, getClientIP, sanitizeRequestBody, securityHeadersMiddleware } from '@/lib/middleware';
 import Joi from 'joi';
 import { validateRequest } from '@/lib/validation';
+import { errorResponse } from '@/lib/api-errors';
 
 // Change password validation schema
 const changePasswordSchema = Joi.object({
@@ -91,12 +92,7 @@ export async function PUT(request: NextRequest) {
   } catch (error) {
     console.error('Change password error:', error);
 
-    const errorMessage = error instanceof Error ? error.message : 'Password change failed';
-
-    return NextResponse.json(
-      { error: errorMessage },
-      { status: 400 }
-    );
+    return errorResponse(error, 'Password change failed', 400);
   }
 }
 

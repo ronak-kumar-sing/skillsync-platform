@@ -250,10 +250,10 @@ export const mockValidationErrorResponse = (errors: Record<string, string>) =>
  * Setup global mocks for testing environment
  */
 export const setupGlobalMocks = () => {
-  // Mock window.matchMedia
+  // vi.fn(implementation) survives vi.restoreAllMocks(); mockImplementation does not
   Object.defineProperty(window, 'matchMedia', {
     writable: true,
-    value: vi.fn().mockImplementation(query => ({
+    value: vi.fn((query: string) => ({
       matches: false,
       media: query,
       onchange: null,
@@ -265,22 +265,21 @@ export const setupGlobalMocks = () => {
     })),
   });
 
-  // Mock ResizeObserver
-  global.ResizeObserver = vi.fn().mockImplementation(() => ({
-    observe: vi.fn(),
-    unobserve: vi.fn(),
-    disconnect: vi.fn(),
-  }));
+  global.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
 
-  // Mock IntersectionObserver
-  global.IntersectionObserver = vi.fn().mockImplementation(() => ({
-    observe: vi.fn(),
-    unobserve: vi.fn(),
-    disconnect: vi.fn(),
-    root: null,
-    rootMargin: '',
-    thresholds: [],
-  }));
+  global.IntersectionObserver = class {
+    root = null;
+    rootMargin = '';
+    thresholds = [];
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+    takeRecords() { return []; }
+  };
 
   // Mock WebRTC APIs
   global.RTCPeerConnection = vi.fn().mockImplementation(() => createMockPeerConnection());
@@ -304,14 +303,18 @@ export const setupGlobalMocks = () => {
   });
 
   // Mock localStorage and sessionStorage
-  const createStorageMock = () => ({
-    getItem: vi.fn(),
-    setItem: vi.fn(),
-    removeItem: vi.fn(),
-    clear: vi.fn(),
-    length: 0,
-    key: vi.fn(),
-  });
+  // Behaves like real storage, so code that reads back what it wrote can be tested
+  const createStorageMock = () => {
+    const data = new Map<string, string>();
+    return {
+      getItem: vi.fn((key: string) => data.get(key) ?? null),
+      setItem: vi.fn((key: string, value: string) => { data.set(key, String(value)); }),
+      removeItem: vi.fn((key: string) => { data.delete(key); }),
+      clear: vi.fn(() => data.clear()),
+      length: 0,
+      key: vi.fn(),
+    };
+  };
 
   Object.defineProperty(window, 'localStorage', {
     value: createStorageMock(),

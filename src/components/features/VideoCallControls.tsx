@@ -79,7 +79,8 @@ export function VideoCallControls({
         variant="dark"
         blur="lg"
         shadow
-        className="flex items-center gap-2 p-3"
+        className="p-3 overflow-visible!"
+        contentClassName="flex items-center gap-2"
       >
         {/* Audio Control */}
         <GlassButton

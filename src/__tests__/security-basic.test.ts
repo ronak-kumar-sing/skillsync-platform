@@ -31,13 +31,13 @@ describe('Basic Security Tests', () => {
       const iv = crypto.randomBytes(16);
 
       // Encrypt
-      const cipher = crypto.createCipherGCM('aes-256-gcm', key, iv);
+      const cipher = crypto.createCipheriv('aes-256-gcm', key, iv) as crypto.CipherGCM;
       let encrypted = cipher.update(plaintext, 'utf8', 'hex');
       encrypted += cipher.final('hex');
       const tag = cipher.getAuthTag();
 
       // Decrypt
-      const decipher = crypto.createDecipherGCM('aes-256-gcm', key, iv);
+      const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv) as crypto.DecipherGCM;
       decipher.setAuthTag(tag);
       let decrypted = decipher.update(encrypted, 'hex', 'utf8');
       decrypted += decipher.final('utf8');
@@ -173,7 +173,7 @@ describe('Basic Security Tests', () => {
 
       // First request
       rateLimitStore.set(userId, { count: 1, resetTime: now + windowMs });
-      let current = rateLimitStore.get(userId);
+      const current = rateLimitStore.get(userId);
       expect(current.count).toBe(1);
       expect(current.count <= maxRequests).toBe(true);
 

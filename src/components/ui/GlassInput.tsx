@@ -1,6 +1,6 @@
 'use client';
 
-import { forwardRef, InputHTMLAttributes } from 'react';
+import { forwardRef, InputHTMLAttributes, useId } from 'react';
 import { cn } from '@/utils';
 
 interface GlassInputProps extends InputHTMLAttributes<HTMLInputElement> {
@@ -25,11 +25,15 @@ const GlassInput = forwardRef<HTMLInputElement, GlassInputProps>(
     ...props
   }, ref) => {
     const hasError = !!error;
+    // Tie the label and the message to the input so screen readers announce them
+    const generatedId = useId();
+    const inputId = props.id ?? generatedId;
+    const messageId = error || helperText ? `${inputId}-message` : undefined;
 
     return (
       <div className="space-y-2">
         {label && (
-          <label className="block text-sm font-medium text-white/80">
+          <label htmlFor={inputId} className="block text-sm font-medium text-white/80">
             {label}
           </label>
         )}
@@ -65,6 +69,9 @@ const GlassInput = forwardRef<HTMLInputElement, GlassInputProps>(
               className
             )}
             {...props}
+            id={inputId}
+            aria-invalid={hasError || props['aria-invalid']}
+            aria-describedby={messageId ?? props['aria-describedby']}
           />
 
           {icon && iconPosition === 'right' && (
@@ -75,7 +82,7 @@ const GlassInput = forwardRef<HTMLInputElement, GlassInputProps>(
         </div>
 
         {(error || helperText) && (
-          <p className={cn(
+          <p id={messageId} className={cn(
             'text-sm',
             hasError ? 'text-red-400' : 'text-white/60'
           )}>

@@ -3,6 +3,7 @@ import { ProfileService } from '@/services/profile.service';
 import { validateRequest, updatePreferencesSchema } from '@/lib/validation';
 import { verifyAuthToken } from '@/lib/middleware';
 import { UpdatePreferencesRequest } from '@/types';
+import { errorResponse } from '@/lib/api-errors';
 
 /**
  * PUT /api/profile/preferences - Update user preferences
@@ -36,16 +37,6 @@ export async function PUT(request: NextRequest) {
   } catch (error) {
     console.error('Update preferences error:', error);
 
-    if (error instanceof Error) {
-      return NextResponse.json(
-        { error: error.message },
-        { status: 400 }
-      );
-    }
-
-    return NextResponse.json(
-      { error: 'Failed to update preferences' },
-      { status: 500 }
-    );
+    return errorResponse(error, 'Failed to update preferences');
   }
 }

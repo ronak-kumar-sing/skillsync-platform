@@ -57,7 +57,11 @@ export async function GET(request: NextRequest) {
 
       // Average session rating
       prisma.session.aggregate({
-        _avg: {
+        _sum: {
+          ratingInitiator: true,
+          ratingPartner: true
+        },
+        _count: {
           ratingInitiator: true,
           ratingPartner: true
         },
@@ -89,16 +93,17 @@ export async function GET(request: NextRequest) {
       })
     ]);
 
-    // Calculate average rating from both initiator and partner ratings
-    const avgInitiator = averageRating._avg.ratingInitiator || 0;
-    const avgPartner = averageRating._avg.ratingPartner || 0;
-    const combinedAverage = (avgInitiator + avgPartner) / 2;
+    // Average over the ratings that exist. A session rated by one side only
+    // must not count the missing rating as zero.
+    const ratingCount = averageRating._count.ratingInitiator + averageRating._count.ratingPartner;
+    const ratingSum = (averageRating._sum.ratingInitiator || 0) + (averageRating._sum.ratingPartner || 0);
+    const combinedAverage = ratingCount > 0 ? ratingSum / ratingCount : 0;
 
     // Calculate match success rate (sessions that completed vs total sessions)
     const completedSessions = recentSessions.filter(s => s.endTime !== null).length;
     const matchSuccessRate = recentSessions.length > 0
       ? (completedSessions / recentSessions.length) * 100
-      : 95; // Default fallback
+      : 0; // No sessions yet
 
     const stats = {
       totalUsers,

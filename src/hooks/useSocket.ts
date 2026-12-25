@@ -59,9 +59,8 @@ export function useSocket(options: SocketOptions = {}): UseSocketReturn {
       return;
     }
 
-    const socketUrl = process.env.NODE_ENV === 'production'
-      ? process.env.NEXT_PUBLIC_SOCKET_URL || window.location.origin
-      : 'http://localhost:3000';
+    // Same origin by default, whatever port the app runs on
+    const socketUrl = process.env.NEXT_PUBLIC_SOCKET_URL || window.location.origin;
 
     const socket = io(`${socketUrl}${namespace}`, {
       auth: { token },
@@ -125,12 +124,20 @@ export function useSocket(options: SocketOptions = {}): UseSocketReturn {
     });
 
     // Auto-connect if enabled
+    let cancelled = false;
     if (autoConnect) {
       setIsConnecting(true);
-      socket.connect();
+      // Socket.IO is attached to the Next.js server by this API route, so it
+      // has to be called once before the first connection.
+      Promise.resolve(fetch('/api/socket'))
+        .catch(() => undefined)
+        .then(() => {
+          if (!cancelled) socket.connect();
+        });
     }
 
     return () => {
+      cancelled = true;
       // Remove all listeners
       listenersRef.current.forEach((callbacks, event) => {
         callbacks.forEach(callback => {
@@ -142,7 +149,7 @@ export function useSocket(options: SocketOptions = {}): UseSocketReturn {
       socket.disconnect();
       socketRef.current = null;
     };
-  }, [user, isAuthenticated, namespace, autoConnect, reconnection, reconnectionAttempts, reconnectionDelay]);
+  }, [user?.id, isAuthenticated, namespace, autoConnect, reconnection, reconnectionAttempts, reconnectionDelay]);
 
   // Connect manually
   const connect = useCallback(() => {

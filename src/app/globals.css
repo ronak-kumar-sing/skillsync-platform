@@ -1,4 +1,7 @@
 @import "tailwindcss";
+/* Tailwind v4 ignores the JS config unless it is loaded here. Without it the
+   primary/secondary/accent classes used across the app produce no CSS. */
+@config "../../tailwind.config.ts";
 
 :root {
   --background: #ffffff;

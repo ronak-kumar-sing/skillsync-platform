@@ -254,7 +254,7 @@ export const SessionFeedbackForm: React.FC<SessionFeedbackFormProps> = ({
               <GlassTextarea
                 placeholder="Share your thoughts about the session..."
                 value={feedback.feedback || ''}
-                onChange={(value) => setFeedback(prev => ({ ...prev, feedback: value }))}
+                onChange={(e) => setFeedback(prev => ({ ...prev, feedback: e.target.value }))}
                 rows={4}
               />
             </div>
@@ -321,7 +321,7 @@ export const SessionFeedbackForm: React.FC<SessionFeedbackFormProps> = ({
                 <GlassInput
                   placeholder="Add a skill you learned..."
                   value={currentSkillLearned}
-                  onChange={setCurrentSkillLearned}
+                  onChange={(e) => setCurrentSkillLearned(e.target.value)}
                   onKeyPress={(e) => e.key === 'Enter' && (e.preventDefault(), addSkillLearned())}
                 />
                 <GlassButton type="button" onClick={addSkillLearned}>
@@ -356,7 +356,7 @@ export const SessionFeedbackForm: React.FC<SessionFeedbackFormProps> = ({
                 <GlassInput
                   placeholder="Add a skill you taught..."
                   value={currentSkillTaught}
-                  onChange={setCurrentSkillTaught}
+                  onChange={(e) => setCurrentSkillTaught(e.target.value)}
                   onKeyPress={(e) => e.key === 'Enter' && (e.preventDefault(), addSkillTaught())}
                 />
                 <GlassButton type="button" onClick={addSkillTaught}>
@@ -391,7 +391,7 @@ export const SessionFeedbackForm: React.FC<SessionFeedbackFormProps> = ({
                 <GlassInput
                   placeholder="Add a learning outcome..."
                   value={currentOutcome}
-                  onChange={setCurrentOutcome}
+                  onChange={(e) => setCurrentOutcome(e.target.value)}
                   onKeyPress={(e) => e.key === 'Enter' && (e.preventDefault(), addLearningOutcome())}
                 />
                 <GlassButton type="button" onClick={addLearningOutcome}>
@@ -426,7 +426,7 @@ export const SessionFeedbackForm: React.FC<SessionFeedbackFormProps> = ({
                 <GlassInput
                   placeholder="Describe any technical issues..."
                   value={currentTechnicalIssue}
-                  onChange={setCurrentTechnicalIssue}
+                  onChange={(e) => setCurrentTechnicalIssue(e.target.value)}
                   onKeyPress={(e) => e.key === 'Enter' && (e.preventDefault(), addTechnicalIssue())}
                 />
                 <GlassButton type="button" onClick={addTechnicalIssue}>
@@ -460,7 +460,7 @@ export const SessionFeedbackForm: React.FC<SessionFeedbackFormProps> = ({
               <GlassTextarea
                 placeholder="Any suggestions to make future sessions better..."
                 value={feedback.improvementSuggestions || ''}
-                onChange={(value) => setFeedback(prev => ({ ...prev, improvementSuggestions: value }))}
+                onChange={(e) => setFeedback(prev => ({ ...prev, improvementSuggestions: e.target.value }))}
                 rows={3}
               />
             </div>
@@ -476,7 +476,7 @@ export const SessionFeedbackForm: React.FC<SessionFeedbackFormProps> = ({
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <GlassSelect
                   value={currentResource.type || 'link'}
-                  onChange={(value) => setCurrentResource(prev => ({ ...prev, type: value as any }))}
+                  onChange={(e) => setCurrentResource(prev => ({ ...prev, type: e.target.value as any }))}
                   options={[
                     { value: 'link', label: 'Link' },
                     { value: 'file', label: 'File' },
@@ -487,14 +487,14 @@ export const SessionFeedbackForm: React.FC<SessionFeedbackFormProps> = ({
                 <GlassInput
                   placeholder="Resource title"
                   value={currentResource.title || ''}
-                  onChange={(value) => setCurrentResource(prev => ({ ...prev, title: value }))}
+                  onChange={(e) => setCurrentResource(prev => ({ ...prev, title: e.target.value }))}
                 />
               </div>
 
               <GlassTextarea
                 placeholder="Resource content or description"
                 value={currentResource.content || ''}
-                onChange={(value) => setCurrentResource(prev => ({ ...prev, content: value }))}
+                onChange={(e) => setCurrentResource(prev => ({ ...prev, content: e.target.value }))}
                 rows={3}
               />
 
@@ -502,7 +502,7 @@ export const SessionFeedbackForm: React.FC<SessionFeedbackFormProps> = ({
                 <GlassInput
                   placeholder="URL"
                   value={currentResource.url || ''}
-                  onChange={(value) => setCurrentResource(prev => ({ ...prev, url: value }))}
+                  onChange={(e) => setCurrentResource(prev => ({ ...prev, url: e.target.value }))}
                 />
               )}
 

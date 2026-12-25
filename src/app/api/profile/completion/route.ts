@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ProfileService } from '@/services/profile.service';
 import { verifyAuthToken } from '@/lib/middleware';
+import { errorResponse } from '@/lib/api-errors';
 
 /**
  * GET /api/profile/completion - Get profile completion status
@@ -24,16 +25,6 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     console.error('Profile completion status error:', error);
 
-    if (error instanceof Error) {
-      return NextResponse.json(
-        { error: error.message },
-        { status: 400 }
-      );
-    }
-
-    return NextResponse.json(
-      { error: 'Failed to get profile completion status' },
-      { status: 500 }
-    );
+    return errorResponse(error, 'Failed to get profile completion status');
   }
 }

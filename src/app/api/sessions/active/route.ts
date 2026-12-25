@@ -34,7 +34,7 @@ export async function GET(request: NextRequest) {
           { partnerId: userId }
         ],
         status: {
-          in: ['waiting', 'active']
+          in: ['scheduled', 'active']
         },
         endTime: null
       },

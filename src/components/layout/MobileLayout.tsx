@@ -1,7 +1,7 @@
 'use client';
 
 import React, { ReactNode, useEffect, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, type Variants } from 'framer-motion';
 import { cn } from '@/utils';
 import { useResponsive } from '@/components/ui/ResponsiveProvider';
 import { usePerformance } from '@/components/ui/PerformanceProvider';
@@ -54,7 +54,7 @@ export function MobileLayout({
   }, []);
 
   // Layout variants for animations
-  const layoutVariants = {
+  const layoutVariants: Variants = {
     initial: {
       opacity: 0,
       y: 20
@@ -243,6 +243,7 @@ export const useMobileLayout = () => {
       window.visualViewport.addEventListener('resize', handleViewportChange);
       return () => window.visualViewport?.removeEventListener('resize', handleViewportChange);
     }
+    return undefined;
   }, [isMobile]);
 
   return {

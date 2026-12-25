@@ -198,6 +198,7 @@ export const ParallaxScroll = ({
       window.addEventListener('scroll', handleScroll);
       return () => window.removeEventListener('scroll', handleScroll);
     }
+    return undefined;
   }, [isInView, speed, controls]);
 
   return (
@@ -360,6 +361,7 @@ export const Typewriter = ({
     } else if (onComplete) {
       onComplete();
     }
+    return undefined;
   }, [currentIndex, text, speed, onComplete]);
 
   return (

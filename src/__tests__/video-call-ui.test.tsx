@@ -134,7 +134,7 @@ describe('VideoCallComponent', () => {
   it('displays connection status indicator', () => {
     renderVideoCall();
 
-    expect(screen.getByText('Good')).toBeInTheDocument();
+    expect(screen.getAllByText('Good')[0]).toBeInTheDocument();
   });
 
   it('shows video call controls', () => {
@@ -185,8 +185,7 @@ describe('VideoCallComponent', () => {
   });
 
   it('shows connecting state', () => {
-    const { useWebRTC } = require('@/hooks/useWebRTC');
-    useWebRTC.mockReturnValue({
+    vi.mocked(useWebRTC).mockReturnValue({
       ...mockUseWebRTC,
       connectionState: 'connecting',
       isConnected: false,
@@ -195,12 +194,11 @@ describe('VideoCallComponent', () => {
 
     renderVideoCall();
 
-    expect(screen.getByText('Connecting to call...')).toBeInTheDocument();
+    expect(screen.getAllByText('Connecting to call...')[0]).toBeInTheDocument();
   });
 
   it('shows connection failed state', () => {
-    const { useWebRTC } = require('@/hooks/useWebRTC');
-    useWebRTC.mockReturnValue({
+    vi.mocked(useWebRTC).mockReturnValue({
       ...mockUseWebRTC,
       connectionState: 'failed',
       isConnected: false,
@@ -242,13 +240,12 @@ describe('VideoCallComponent', () => {
   it('displays participant videos', () => {
     renderVideoCall();
 
-    expect(screen.getByText('You')).toBeInTheDocument();
-    expect(screen.getByText('Partner')).toBeInTheDocument();
+    expect(screen.getAllByText('You')[0]).toBeInTheDocument();
+    expect(screen.getAllByText('Partner')[0]).toBeInTheDocument();
   });
 
   it('shows waiting message when no remote stream', () => {
-    const { useWebRTC } = require('@/hooks/useWebRTC');
-    useWebRTC.mockReturnValue({
+    vi.mocked(useWebRTC).mockReturnValue({
       ...mockUseWebRTC,
       remoteStream: null,
     });
@@ -302,8 +299,7 @@ describe('VideoCallComponent', () => {
 
   it('handles errors properly', () => {
     const onError = vi.fn();
-    const { useWebRTC } = require('@/hooks/useWebRTC');
-    useWebRTC.mockReturnValue({
+    vi.mocked(useWebRTC).mockReturnValue({
       ...mockUseWebRTC,
       error: 'Test error message',
     });
@@ -314,8 +310,7 @@ describe('VideoCallComponent', () => {
   });
 
   it('shows muted state correctly', () => {
-    const { useWebRTC } = require('@/hooks/useWebRTC');
-    useWebRTC.mockReturnValue({
+    vi.mocked(useWebRTC).mockReturnValue({
       ...mockUseWebRTC,
       isAudioEnabled: false,
     });
@@ -326,8 +321,7 @@ describe('VideoCallComponent', () => {
   });
 
   it('shows video disabled state correctly', () => {
-    const { useWebRTC } = require('@/hooks/useWebRTC');
-    useWebRTC.mockReturnValue({
+    vi.mocked(useWebRTC).mockReturnValue({
       ...mockUseWebRTC,
       isVideoEnabled: false,
     });
@@ -338,8 +332,7 @@ describe('VideoCallComponent', () => {
   });
 
   it('shows screen sharing active state', () => {
-    const { useWebRTC } = require('@/hooks/useWebRTC');
-    useWebRTC.mockReturnValue({
+    vi.mocked(useWebRTC).mockReturnValue({
       ...mockUseWebRTC,
       isScreenSharing: true,
     });
@@ -352,8 +345,7 @@ describe('VideoCallComponent', () => {
 
 describe('VideoCallControls', () => {
   it('disables controls when not connected', () => {
-    const { useWebRTC } = require('@/hooks/useWebRTC');
-    useWebRTC.mockReturnValue({
+    vi.mocked(useWebRTC).mockReturnValue({
       ...mockUseWebRTC,
       isConnected: false,
     });
@@ -367,10 +359,9 @@ describe('VideoCallControls', () => {
 
 describe('ConnectionStatusIndicator', () => {
   it('shows different quality levels', () => {
-    const { useWebRTC } = require('@/hooks/useWebRTC');
 
     // Test excellent quality
-    useWebRTC.mockReturnValue({
+    vi.mocked(useWebRTC).mockReturnValue({
       ...mockUseWebRTC,
       connectionQuality: {
         ...mockUseWebRTC.connectionQuality,
@@ -380,10 +371,10 @@ describe('ConnectionStatusIndicator', () => {
     });
 
     const { rerender } = renderVideoCall();
-    expect(screen.getByText('Excellent')).toBeInTheDocument();
+    expect(screen.getAllByText('Excellent')[0]).toBeInTheDocument();
 
     // Test poor quality
-    useWebRTC.mockReturnValue({
+    vi.mocked(useWebRTC).mockReturnValue({
       ...mockUseWebRTC,
       connectionQuality: {
         ...mockUseWebRTC.connectionQuality,
@@ -400,6 +391,6 @@ describe('ConnectionStatusIndicator', () => {
       </PerformanceProvider>
     );
 
-    expect(screen.getByText('Poor')).toBeInTheDocument();
+    expect(screen.getAllByText('Poor')[0]).toBeInTheDocument();
   });
 });

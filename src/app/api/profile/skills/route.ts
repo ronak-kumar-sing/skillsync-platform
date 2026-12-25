@@ -3,6 +3,7 @@ import { ProfileService } from '@/services/profile.service';
 import { validateRequest, addSkillSchema } from '@/lib/validation';
 import { verifyAuthToken } from '@/lib/middleware';
 import { AddSkillRequest } from '@/types';
+import { errorResponse } from '@/lib/api-errors';
 
 /**
  * GET /api/profile/skills - Get available skills
@@ -56,16 +57,6 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error('Add skill error:', error);
 
-    if (error instanceof Error) {
-      return NextResponse.json(
-        { error: error.message },
-        { status: 400 }
-      );
-    }
-
-    return NextResponse.json(
-      { error: 'Failed to add skill' },
-      { status: 500 }
-    );
+    return errorResponse(error, 'Failed to add skill');
   }
 }

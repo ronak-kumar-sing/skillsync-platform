@@ -238,7 +238,8 @@ export function useLeaderboard(filters: {
     } finally {
       setLoading(false);
     }
-  }, [filters]);
+    // Depend on the values: callers pass a new object on every render.
+  }, [filters.category, filters.timeframe, filters.skillId, filters.limit]);
 
   useEffect(() => {
     fetchLeaderboard();

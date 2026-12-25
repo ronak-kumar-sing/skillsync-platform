@@ -19,7 +19,7 @@ export function useIntersectionObserver(
 
   const [entry, setEntry] = useState<IntersectionObserverEntry>();
   const [isVisible, setIsVisible] = useState(false);
-  const elementRef = useRef<Element>();
+  const elementRef = useRef<Element | undefined>(undefined);
 
   const frozen = entry?.isIntersecting && freezeOnceVisible;
 

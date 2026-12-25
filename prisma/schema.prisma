@@ -33,6 +33,7 @@ model User {
   matchingQueue      MatchingQueue[]
   learningGoals      LearningGoal[]
   userPreferences    UserPreference?
+  stats              UserStats?
 
   @@map("users")
 }
@@ -166,7 +167,7 @@ model UserAchievement {
 // Matching queue and preferences
 model MatchingQueue {
   id             String   @id @default(auto()) @map("_id") @db.ObjectId
-  userId         String   @map("user_id") @db.ObjectId
+  userId         String   @unique @map("user_id") @db.ObjectId
   preferredSkills String[] @map("preferred_skills")
   sessionType    String   @map("session_type")
   maxDuration    Int      @map("max_duration")
@@ -196,6 +197,9 @@ model UserStats {
   lastSessionDate       DateTime? @map("last_session_date")
   createdAt             DateTime @default(now()) @map("created_at")
   updatedAt             DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("user_stats")
 }

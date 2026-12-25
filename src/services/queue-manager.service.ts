@@ -126,6 +126,13 @@ export class QueueManagerService {
   }
 
   /**
+   * Whether the user is currently waiting in the queue
+   */
+  static async isQueued(userId: string): Promise<boolean> {
+    return (await redis.get(REDIS_KEYS.USER_QUEUE_DATA(userId))) !== null;
+  }
+
+  /**
    * Remove user from matching queue
    */
   static async removeFromQueue(userId: string): Promise<void> {
@@ -238,7 +245,8 @@ export class QueueManagerService {
         lowUrgencyCount,
       ] = results.map(([err, result]) => (err ? 0 : (result as number)));
 
-      const averageMatchTime = await this.getAverageMatchTime();
+      // Report only what has been measured; 0 means no data yet
+      const averageWaitTime = await this.getRecordedMatchTime();
       const matchesPerHour = await this.getMatchesPerHour();
 
       return {
@@ -253,31 +261,19 @@ export class QueueManagerService {
           medium: mediumUrgencyCount,
           low: lowUrgencyCount,
         },
-        averageWaitTime: averageMatchTime / 1000, // Convert to seconds
+        averageWaitTime, // seconds
         matchesPerHour,
       };
     } catch (error) {
-      console.warn('Redis unavailable for queue stats, using fallback data:', error);
+      console.warn('Redis unavailable for queue stats:', error);
 
-      // Return realistic fallback statistics
-      const currentHour = new Date().getHours();
-      const isPeakHour = currentHour >= 9 && currentHour <= 21;
-      const baseCount = isPeakHour ? 15 : 5;
-
+      // Report an empty queue rather than inventing activity
       return {
-        totalInQueue: Math.floor(Math.random() * baseCount) + Math.floor(baseCount / 2),
-        bySessionType: {
-          learning: Math.floor(Math.random() * Math.floor(baseCount * 0.6)) + 2,
-          teaching: Math.floor(Math.random() * Math.floor(baseCount * 0.3)) + 1,
-          collaboration: Math.floor(Math.random() * Math.floor(baseCount * 0.2)) + 1,
-        },
-        byUrgency: {
-          high: Math.floor(Math.random() * Math.floor(baseCount * 0.2)) + 1,
-          medium: Math.floor(Math.random() * Math.floor(baseCount * 0.6)) + 2,
-          low: Math.floor(Math.random() * Math.floor(baseCount * 0.3)) + 1,
-        },
-        averageWaitTime: isPeakHour ? 120 + Math.random() * 180 : 300 + Math.random() * 600, // 2-5min peak, 5-15min off-peak
-        matchesPerHour: isPeakHour ? 15 + Math.random() * 10 : 5 + Math.random() * 5,
+        totalInQueue: 0,
+        bySessionType: { learning: 0, teaching: 0, collaboration: 0 },
+        byUrgency: { high: 0, medium: 0, low: 0 },
+        averageWaitTime: 0,
+        matchesPerHour: 0,
       };
     }
   }
@@ -546,14 +542,12 @@ export class QueueManagerService {
    * Get average match time from historical data
    */
   private static async getAverageMatchTime(): Promise<number> {
+    return (await this.getRecordedMatchTime()) || 120; // Estimate 2 minutes without data
+  }
+
+  private static async getRecordedMatchTime(): Promise<number> {
     const metrics = await redis.get(REDIS_KEYS.QUEUE_METRICS);
-
-    if (metrics) {
-      const parsed = JSON.parse(metrics);
-      return parsed.averageMatchTime || 120; // Default 2 minutes
-    }
-
-    return 120; // Default 2 minutes
+    return metrics ? JSON.parse(metrics).averageMatchTime || 0 : 0;
   }
 
   /**

@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { GlassCard } from '@/components/ui/GlassCard';
 import { GlassButton } from '@/components/ui/GlassButton';
-import LoadingSkeleton from '@/components/ui/LoadingSkeleton';
+import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton';
 
 interface PerformanceMetrics {
   healthScore: number;
@@ -67,7 +67,9 @@ export function PerformanceDashboard() {
   const fetchData = async () => {
     try {
       setError(null);
-      const response = await fetch(`/api/monitoring/dashboard?timeRange=${timeRange}`);
+      const response = await fetch(`/api/monitoring/dashboard?timeRange=${timeRange}`, {
+        headers: { Authorization: `Bearer ${localStorage.getItem('accessToken')}` },
+      });
       const result = await response.json();
 
       if (result.success) {

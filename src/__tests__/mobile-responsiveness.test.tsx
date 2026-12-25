@@ -15,7 +15,8 @@ vi.mock('next/navigation', () => ({
 // Global mock for window.matchMedia
 Object.defineProperty(window, 'matchMedia', {
   writable: true,
-  value: vi.fn().mockImplementation(query => ({
+  // vi.fn(implementation) survives the vi.restoreAllMocks() below
+  value: vi.fn((query: string) => ({
     matches: false,
     media: query,
     onchange: null,
@@ -242,8 +243,12 @@ describe('Mobile Responsiveness', () => {
       Object.defineProperty(window, 'scrollY', { value: 200, writable: true });
       fireEvent.scroll(window);
 
-      // Navigation should still be visible initially
-      expect(screen.getByText('Home')).toBeInTheDocument();
+      // Scrolling down hides the bar, scrolling back up shows it
+      await waitFor(() => expect(screen.queryByText('Home')).not.toBeInTheDocument());
+
+      Object.defineProperty(window, 'scrollY', { value: 0, writable: true });
+      fireEvent.scroll(window);
+      await waitFor(() => expect(screen.getByText('Home')).toBeInTheDocument());
     });
   });
 
@@ -367,8 +372,9 @@ describe('PWA Features', () => {
     // Mock window.matchMedia
     Object.defineProperty(window, 'matchMedia', {
       writable: true,
-      value: vi.fn().mockImplementation(query => ({
-        matches: query === '(display-mode: standalone)',
+      // not standalone: an installed app never shows the prompt
+      value: vi.fn((query: string) => ({
+        matches: false,
         media: query,
         onchange: null,
         addListener: vi.fn(),
@@ -410,7 +416,7 @@ describe('PWA Features', () => {
       );
 
       // Simulate beforeinstallprompt event
-      fireEvent(window, new CustomEvent('beforeinstallprompt', { detail: mockPromptEvent }));
+      fireEvent(window, Object.assign(new Event('beforeinstallprompt'), mockPromptEvent));
 
       // Wait for the prompt to show (after delay)
       await waitFor(() => {
@@ -434,7 +440,7 @@ describe('PWA Features', () => {
       );
 
       // Simulate beforeinstallprompt event
-      fireEvent(window, new CustomEvent('beforeinstallprompt', { detail: mockPromptEvent }));
+      fireEvent(window, Object.assign(new Event('beforeinstallprompt'), mockPromptEvent));
 
       await waitFor(() => {
         expect(screen.getByText('Install SkillSync')).toBeInTheDocument();

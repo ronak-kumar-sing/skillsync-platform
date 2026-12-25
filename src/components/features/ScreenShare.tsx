@@ -111,7 +111,7 @@ export function ScreenShare({
         <div className="text-center text-white/60">
           <div className="text-4xl mb-4">🚫</div>
           <h3 className="text-lg font-semibold mb-2">Screen Sharing Not Supported</h3>
-          <p className="text-sm">Your browser doesn't support screen sharing.</p>
+          <p className="text-sm">Your browser doesn&apos;t support screen sharing.</p>
         </div>
       </GlassCard>
     );

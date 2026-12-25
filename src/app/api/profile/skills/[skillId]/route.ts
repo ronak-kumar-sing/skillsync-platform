@@ -3,6 +3,7 @@ import { ProfileService } from '@/services/profile.service';
 import { validateRequest, updateSkillSchema } from '@/lib/validation';
 import { verifyAuthToken } from '@/lib/middleware';
 import { UpdateSkillRequest } from '@/types';
+import { errorResponse } from '@/lib/api-errors';
 
 /**
  * PUT /api/profile/skills/[skillId] - Update skill proficiency level
@@ -40,17 +41,7 @@ export async function PUT(
   } catch (error) {
     console.error('Update skill error:', error);
 
-    if (error instanceof Error) {
-      return NextResponse.json(
-        { error: error.message },
-        { status: 400 }
-      );
-    }
-
-    return NextResponse.json(
-      { error: 'Failed to update skill' },
-      { status: 500 }
-    );
+    return errorResponse(error, 'Failed to update skill');
   }
 }
 
@@ -80,16 +71,6 @@ export async function DELETE(
   } catch (error) {
     console.error('Remove skill error:', error);
 
-    if (error instanceof Error) {
-      return NextResponse.json(
-        { error: error.message },
-        { status: 400 }
-      );
-    }
-
-    return NextResponse.json(
-      { error: 'Failed to remove skill' },
-      { status: 500 }
-    );
+    return errorResponse(error, 'Failed to remove skill');
   }
 }

@@ -24,66 +24,113 @@ export interface SessionStats {
   lastSessionDate: Date;
 }
 
+const MAX_SESSION_MINUTES = 240;
+
+export class SessionError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
+
 export class SessionService {
   /**
-   * Complete a session and update user stats
+   * End a session. The first participant to end it updates both users' stats;
+   * a later call from the other participant only records their rating.
    */
-  static async completeSession(data: SessionCompletionData): Promise<{
+  static async completeSession(data: {
+    sessionId: string;
+    userId: string;
+    rating?: number;
+    feedback?: string;
+  }): Promise<{
     session: any;
     newAchievements: any[];
-    updatedStats: SessionStats;
+    updatedStats: SessionStats | null;
   }> {
-    try {
-      // Update the session record
-      const session = await prisma.session.update({
-        where: { id: data.sessionId },
-        data: {
-          endTime: new Date(),
-          durationMinutes: data.durationMinutes,
-          status: 'completed',
-          topics: data.topics,
-          ...(data.userId === session?.initiatorId
-            ? {
-              ratingInitiator: data.rating,
-              feedbackInitiator: data.feedback
-            }
-            : {
-              ratingPartner: data.rating,
-              feedbackPartner: data.feedback
-            }
-          )
-        }
-      });
+    const existing = /^[a-f0-9]{24}$/i.test(data.sessionId)
+      ? await prisma.session.findUnique({ where: { id: data.sessionId } })
+      : null;
 
-      // Update user stats for both participants
-      const userStats = await this.updateUserStats(data.userId, data);
-      const partnerStats = await this.updateUserStats(data.partnerId, {
-        ...data,
-        userId: data.partnerId,
-        partnerId: data.userId
-      });
-
-      // Check for new achievements for both users
-      const userAchievements = await AchievementService.checkAndAwardAchievements(data.userId);
-      const partnerAchievements = await AchievementService.checkAndAwardAchievements(data.partnerId);
-
-      // Trigger achievement notifications (these would be sent via WebSocket in a real app)
-      if (userAchievements.length > 0) {
-        achievementNotificationService.addAchievements(userAchievements);
-      }
-      if (partnerAchievements.length > 0) {
-        achievementNotificationService.addAchievements(partnerAchievements);
-      }
-
-      return {
-        session,
-        newAchievements: [...userAchievements, ...partnerAchievements],
-        updatedStats: userStats
-      };
-    } catch (error) {
-      console.error('Error completing session:', error);
-      throw error;
+    // Answer the same way for "missing" and "not yours"
+    if (
+      !existing ||
+      (existing.initiatorId !== data.userId && existing.partnerId !== data.userId)
+    ) {
+      throw new SessionError('Session not found', 404);
     }
+    if (existing.status === 'cancelled') {
+      throw new SessionError('This session was cancelled', 409);
+    }
+
+    const isInitiator = existing.initiatorId === data.userId;
+    const review = {
+      ...(data.rating !== undefined &&
+        (isInitiator ? { ratingInitiator: data.rating } : { ratingPartner: data.rating })),
+      ...(data.feedback !== undefined &&
+        (isInitiator ? { feedbackInitiator: data.feedback } : { feedbackPartner: data.feedback })),
+    };
+
+    if (existing.status === 'completed') {
+      const session = await prisma.session.update({
+        where: { id: existing.id },
+        data: review,
+      });
+      return { session, newAchievements: [], updatedStats: null };
+    }
+
+    // Ending a session nobody joined cancels it and counts for nothing
+    if (existing.status === 'scheduled') {
+      const session = await prisma.session.update({
+        where: { id: existing.id },
+        data: { status: 'cancelled', endTime: new Date() },
+      });
+      return { session, newAchievements: [], updatedStats: null };
+    }
+
+    const durationMinutes = Math.min(
+      MAX_SESSION_MINUTES,
+      Math.max(1, Math.round((Date.now() - existing.startTime.getTime()) / 60000))
+    );
+
+    // Only one of two simultaneous "end call" requests wins this update
+    const { count } = await prisma.session.updateMany({
+      where: { id: existing.id, status: 'active' },
+      data: { status: 'completed', endTime: new Date(), durationMinutes },
+    });
+    const session = await prisma.session.update({ where: { id: existing.id }, data: review });
+    if (count === 0) {
+      return { session, newAchievements: [], updatedStats: null };
+    }
+
+    const base = {
+      sessionId: existing.id,
+      durationMinutes,
+      topics: existing.topics,
+      sessionType: existing.sessionType as SessionCompletionData['sessionType'],
+    };
+    const partnerId = isInitiator ? existing.partnerId : existing.initiatorId;
+
+    const updatedStats = await this.updateUserStats(data.userId, {
+      ...base,
+      userId: data.userId,
+      partnerId,
+    });
+    await this.updateUserStats(partnerId, { ...base, userId: partnerId, partnerId: data.userId });
+
+    const userAchievements = await AchievementService.checkAndAwardAchievements(data.userId);
+    const partnerAchievements = await AchievementService.checkAndAwardAchievements(partnerId);
+    if (userAchievements.length > 0) {
+      achievementNotificationService.addAchievements(userAchievements);
+    }
+    if (partnerAchievements.length > 0) {
+      achievementNotificationService.addAchievements(partnerAchievements);
+    }
+
+    return {
+      session,
+      newAchievements: [...userAchievements, ...partnerAchievements],
+      updatedStats,
+    };
   }
 
   /**
@@ -215,7 +262,7 @@ export class SessionService {
 
       // Check if user has sessions today or yesterday to maintain streak
       if (dates.includes(today) || dates.includes(yesterday)) {
-        let streakDate = dates.includes(today) ? today : yesterday;
+        const streakDate = dates.includes(today) ? today : yesterday;
         let streakIndex = dates.indexOf(streakDate);
 
         while (streakIndex < dates.length) {

@@ -96,10 +96,11 @@ describe('Error Handling Core', () => {
 
       const promise = withRetry(operation, { maxAttempts: 2, baseDelay: 100 });
 
-      // Fast-forward timers
+      // Attach the handler before running the timers, so the rejection is never unhandled
+      const rejection = expect(promise).rejects.toThrow('Network error');
       await vi.runAllTimersAsync();
 
-      await expect(promise).rejects.toThrow('Network error');
+      await rejection;
       expect(operation).toHaveBeenCalledTimes(2);
     });
 
@@ -109,7 +110,7 @@ describe('Error Handling Core', () => {
       const operation = vi.fn().mockImplementation(() => {
         attempts++;
         if (attempts === 1) {
-          throw new Error('First fail');
+          throw new Error('Network error: first fail');
         }
         return 'success';
       });
